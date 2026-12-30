@@ -139,7 +139,7 @@ export async function ensureEventAdminProfile({ fullName, inviteCode, uid: targe
 /* ---------------- Master admin ---------------- */
 export async function updatePlatformSettings(data) {
   requireBackend(); need(isMaster(), "Only Master Admin can update settings.");
-  const current = await getSettingsDoc();
+  const { id: _id, ...current } = await getSettingsDoc();
   const next = { ...current };
   if ("activationFee" in data) next.activationFee = Math.round(moneyNum(data.activationFee, "Activation fee"));
   for (const k of ["paymentMethod","paymentNumber","accountHolder","paymentInstructions","whatsappNumber"]) if (k in data) next[k] = str(data[k], 300);

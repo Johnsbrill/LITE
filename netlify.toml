@@ -5,12 +5,6 @@
 [functions]
   directory = "netlify/functions"
 
-# Public event links: https://yoursite/e/my-event  ->  index.html (the page converts it to the app route)
-[[redirects]]
-  from = "/e/*"
-  to = "/index.html"
-  status = 200
-
 [[headers]]
   for = "/*"
   [headers.values]

@@ -1078,5 +1078,6 @@ export default {
   "site.cancelled": "Oda hii imeghairiwa.",
   "es.admit": "INGIA MMOJA",
   "es.closesAtStart": "Mauzo yanafungwa tukio linapoanza",
-  "es.opensAt": "Mauzo yanaanza {d}"
+  "es.opensAt": "Mauzo yanaanza {d}",
+  "err.permission": "Database imekataa ruhusa. Hakikisha umeingia na akaunti sahihi, na kwamba firestore.rules ya sasa imechapishwa (Publish) kwenye Firebase (angalia README, \"Fix: Missing or insufficient permissions\")."
 };

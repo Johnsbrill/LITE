@@ -9,3 +9,4 @@ firebase-debug.log
 *serviceAccount*.json
 *-adminsdk-*.json
 service-account*.json
+updates/*.zip

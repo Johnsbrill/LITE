@@ -106,7 +106,7 @@ Organizer flow: **Create event → Invitation System** (or sidebar *Invitations*
 - Designs: 8 animated card styles (royal, emerald, floral, blush, wine, gold, cream, minimal) chosen from a live gallery; animations respect `prefers-reduced-motion`.
 - Guests: organizer marks each guest Single or Double and creates tables (group, name, capacity). When a guest taps *I will attend* they choose who they attend as and are seated automatically; the ticket shows the table. Table counters are trusted from the client; the organizer view recomputes occupancy from guests.
 - Guest card buttons: attend, decline, *Create like this* (main LITE site), and feedback (stored in `invitationFeedback`, visible to Master).
-- Link preview: `netlify/functions/invite.mjs` serves Open Graph tags (cover photo, title) for `/i/*` so WhatsApp/Telegram show a picture. It needs Netlify (not plain static hosting) and reads the project id from `config/firebase-config.js` at build time (or `FIREBASE_PROJECT_ID`). Deploy the updated `firestore.rules`. Plain SMS never shows a picture.
+- Link preview: `netlify/functions/invite.mjs` serves Open Graph tags (cover photo, title) for `/i/*` so WhatsApp/Telegram show a picture. It needs Netlify (not plain static hosting) and reads the project id from `config/firebase-config.js` (or the `FIREBASE_PROJECT_ID` env var). Deploy the updated `firestore.rules`. Plain SMS never shows a picture.
 - Palettes: the whole interface can switch colour palette (blue, emerald, violet, rose, amber, teal, slate) in addition to light/dark; stored in `localStorage` (`lite.palette`).
 - Payments are manual (same model as event activation). Each payment record has `provider: 'manual'`; to automate later, have a payment gateway webhook (Cloud Function) set the payment APPROVED and the invitation ACTIVE, and tighten the rules so only the server can do so.
 - Limits: the guest cap per invitation is enforced in the app, not by Firestore rules. Door scanning requires an organizer or Master login (no separate door-staff accounts yet).
@@ -165,3 +165,26 @@ Organizer flow: **Contributions → New contribution** (title, category, optiona
 - Map is built automatically from venue + location (also in the live preview).
 - Payment details are readable only by signed-in customers; the old public booking lookup was removed.
 - Without Cloud Functions, stock counters are still changed from the browser; rules bound each change (±20, never above quantity) but a Cloud Function would be the stricter option.
+
+## Deploy: GitHub + Vercel (link previews for invitations, contributions and ticket websites)
+
+1. Put your real Firebase/Cloudinary values in `config/firebase-config.js` (commit it: Firebase web config is public by design; security is in `firestore.rules`).
+2. `git init -b main && git add . && git commit -m "LITE" && git branch -M main`, create an empty GitHub repo, then `git remote add origin <url> && git push -u origin main`.
+3. Vercel → Add New → Project → import the repo. Framework: **Other**. `vercel.json` already sets build command `npm run build:web`, output `dist`. No env vars needed (optional: `FIREBASE_PROJECT_ID`).
+4. Add your domain in Vercel → Settings → Domains, and add it in Firebase → Authentication → Settings → **Authorized domains** (also the `*.vercel.app` URL while testing).
+5. Link previews: `/i/*`, `/c/*` and `/e/<slug>` are rewritten to `api/og.js`, which reads the public document from Firestore (only ACTIVE invitations, non-suspended contributions, ACTIVE non-expired ticket websites) and returns Open Graph tags, then opens the app. WhatsApp caches previews: test with a fresh link, or re-scrape with the Facebook Sharing Debugger.
+
+## Updating the project from a new zip (keeps your config, git history and node_modules)
+
+Put the new zip in the `updates/` folder (or pass its path) and run `npm run update`. Use `npm run update -- --dry` to preview. It never touches `config/firebase-config.js`, `.git`, `node_modules`, `dist`, `.env`, `package-lock.json`. Then `git status`, commit, push.
+
+## Fix: Missing or insufficient permissions
+
+This message always comes from `firestore.rules`. Check in this order:
+1. **Publish the rules**: Firebase Console → Firestore Database → Rules → paste the whole `firestore.rules` → Publish (or `firebase deploy --only firestore:rules`). Old rules from earlier versions do not know the `customer` role or ticket websites.
+2. **Email/Password sign-in** enabled (Authentication → Sign-in method).
+3. **Master admin exists**: `npm run create-master` (needs a service account key, never commit it).
+4. **Master → Settings**: save the payment settings and Invitations pricing once.
+5. Use **different emails** for organizer, event admin and ticket customers; each account has one role.
+6. The account must have a user document in `users/{uid}` with the right `role` (master, organizer, eventAdmin, customer).
+

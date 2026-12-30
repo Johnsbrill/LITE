@@ -282,7 +282,7 @@ service cloud.firestore {
     function invData(id) { return get(invPath(id)).data; }
     function invActive(id) { return invExists(id) && invData(id).status == 'ACTIVE'; }
     function invOwner(id) { return isOrganizer() && invExists(id) && invData(id).ownerId == uid(); }
-    function settingsData() { return get(/databases/$(database)/documents/platformSettings/main).data; }
+    function settingsData() { return exists(/databases/$(database)/documents/platformSettings/main) ? get(/databases/$(database)/documents/platformSettings/main).data : {}; }
     function invUnit() { return settingsData().get('invitationUnitPrice', 0); }
     function invMin() { return settingsData().get('invitationMinCards', 10); }
     function invMax() { return settingsData().get('invitationMaxCards', 1000); }

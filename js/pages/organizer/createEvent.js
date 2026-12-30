@@ -9,6 +9,7 @@ import { DEFAULT_TYPES, typeLabel, checkNewType } from '../../utils/types.js';
 import { isEmail, isHttps } from '../../utils/validate.js';
 import { fmtDate, money } from '../../utils/format.js';
 import { waShare } from '../../utils/whatsapp.js';
+import { eventUrl } from '../../utils/share.js';
 import { fail, ok } from '../../components/toast.js';
 import { eventSiteHtml, wireEventSite } from '../../components/eventSite.js';
 
@@ -188,7 +189,7 @@ export async function render({ outlet, navigate, cleanup }) {
   }
   function createdStep() {
     const c = created, loginUrl = c.loginUrl || `${location.origin}${location.pathname}#/event-admin/login`;
-    const siteUrl = `${location.origin}${location.pathname}#/e/${c.slug}`;
+    const siteUrl = eventUrl(c.slug);
     const creds = t('ce.credText', { name: c.adminName, event: c.name, site: siteUrl, url: loginUrl, email: c.adminEmail, pw: c.adminPassword });
     mount(outlet, html`${head()}<div class="auth-wrap card" style="max-width:680px;margin:0 auto"><div class="status-icon">${ico('check')}</div><h2 class="center">${t('ce.doneTitle')}</h2><p class="muted center">${t('ce.doneText')}</p>
       <a class="btn secondary block" style="margin-top:1rem" target="_blank" rel="noopener" href="#/e/${c.slug}?preview=1">${ico('eye')} ${t('es.previewBtn')}</a>

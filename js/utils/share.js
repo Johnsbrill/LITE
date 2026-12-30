@@ -1,5 +1,5 @@
 import { appConfig } from '../firebase/init.js';
-// Hash form works everywhere (Live Server, any host). Clean form needs the /e/* rewrite (included for Netlify).
+// Hash form works everywhere (Live Server, any host). Clean form is served by the Vercel (api/og.js) or Netlify function.
 export function eventUrl(slug) {
   const { origin, pathname, hostname } = location;
   const local = ['localhost', '127.0.0.1'].includes(hostname) || origin.startsWith('file');

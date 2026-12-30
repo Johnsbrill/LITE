@@ -1,5 +1,22 @@
 {
   "buildCommand": "npm run build:web",
   "outputDirectory": "dist",
-  "installCommand": "echo skip"
+  "installCommand": "echo skip",
+  "rewrites": [
+    { "source": "/i/:id/:gid", "destination": "/api/og?kind=i&id=:id&gid=:gid" },
+    { "source": "/i/:id", "destination": "/api/og?kind=i&id=:id" },
+    { "source": "/c/:id/:mid", "destination": "/api/og?kind=c&id=:id" },
+    { "source": "/c/:id", "destination": "/api/og?kind=c&id=:id" },
+    { "source": "/e/:slug", "destination": "/api/og?kind=e&id=:slug" }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "Permissions-Policy", "value": "camera=(self), microphone=()" }
+      ]
+    }
+  ]
 }

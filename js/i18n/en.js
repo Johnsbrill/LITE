@@ -1078,5 +1078,6 @@ export default {
   "site.cancelled": "This order was cancelled.",
   "es.admit": "ADMIT ONE",
   "es.closesAtStart": "Sales close when the event starts",
-  "es.opensAt": "Sales open {d}"
+  "es.opensAt": "Sales open {d}",
+  "err.permission": "Permission denied by the database rules. Check that you are signed in with the correct account type, and that the latest firestore.rules are published in Firebase (see README, \"Fix: Missing or insufficient permissions\")."
 };
