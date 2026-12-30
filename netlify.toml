@@ -1,0 +1,19 @@
+[build]
+  command = "npm run build:web"
+  publish = "dist"
+
+[functions]
+  directory = "netlify/functions"
+
+# Public event links: https://yoursite/e/my-event  ->  index.html (the page converts it to the app route)
+[[redirects]]
+  from = "/e/*"
+  to = "/index.html"
+  status = 200
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(self), microphone=()"

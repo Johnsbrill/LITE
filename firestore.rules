@@ -1,0 +1,483 @@
+rules_version = '2';
+// LITE Firestore rules (no Cloud Functions). Clients use Firebase Auth + Firestore directly.
+// Security is enforced here. Sensitive fields/roles are protected against self-assignment.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function me() { return get(/databases/$(database)/documents/users/$(uid())); }
+    function meExists() { return signedIn() && exists(/databases/$(database)/documents/users/$(uid())); }
+    function myRole() { return meExists() ? me().data.role : ''; }
+    function isMaster() { return signedIn() && myRole() == 'master'; }
+    function isOrganizer() { return signedIn() && myRole() == 'organizer'; }
+    function isEventAdmin() { return signedIn() && myRole() == 'eventAdmin'; }
+    function myEventId() { return meExists() ? me().data.get('eventId', '') : ''; }
+
+    function eventDoc(eventId) { return get(/databases/$(database)/documents/events/$(eventId)); }
+    function eventData(eventId) { return eventDoc(eventId).data; }
+    function eventExists(eventId) { return exists(/databases/$(database)/documents/events/$(eventId)); }
+    function isOwner(eventId) { return isOrganizer() && eventExists(eventId) && eventData(eventId).organizerId == uid(); }
+    function isStaff(eventId) { return isMaster() || isOwner(eventId) || (isEventAdmin() && myEventId() == eventId); }
+    function isCustomer() { return signedIn() && myRole() == 'customer'; }
+    function notExpired(d) { return !('expiresAt' in d) || request.time < d.expiresAt; }
+    function isActiveEvent(eventId) { return eventExists(eventId) && eventData(eventId).status == 'ACTIVE' && notExpired(eventData(eventId)); }
+    function isExpiredEvent(eventId) { return eventExists(eventId) && ('expiresAt' in eventData(eventId)) && request.time >= eventData(eventId).expiresAt; }
+    function canPurge(eventId) { return isMaster() || (isOwner(eventId) && isExpiredEvent(eventId)); }
+    function validPhone(p) { return p is string && p.size() >= 8 && p.size() <= 20; }
+    function validEmail(e) { return e is string && e.size() <= 120; }
+
+    // ---------------- Users ----------------
+    // - Anyone signed in can create ONLY their own organizer profile.
+    // - Event admin profile can be created only by signed-in invited user with matching invite email.
+    // - No one can self-assign master. Role/status changes are restricted.
+    match /users/{userId} {
+      allow read: if signedIn() && (uid() == userId || isMaster() || (isOrganizer() && resource.data.role == 'eventAdmin'));
+
+      allow create: if signedIn() && uid() == userId && (
+        (
+          // Organizer self-registration (single direct write)
+          request.resource.data.keys().hasOnly(['fullName','phone','email','role','status','createdAt','updatedAt'])
+          && request.resource.data.role == 'organizer'
+          && request.resource.data.status in ['APPROVED', 'PENDING']
+          && request.resource.data.fullName is string && request.resource.data.fullName.size() >= 2 && request.resource.data.fullName.size() <= 80
+          && validPhone(request.resource.data.phone)
+          && validEmail(request.resource.data.email)
+          && request.resource.data.email == request.auth.token.email
+          && !('eventId' in request.resource.data)
+        ) || (
+          request.resource.data.keys().hasOnly(['fullName','phone','email','role','status','createdAt','updatedAt'])
+          && request.resource.data.role == 'customer'
+          && request.resource.data.status == 'ACTIVE'
+          && request.resource.data.fullName is string && request.resource.data.fullName.size() >= 2 && request.resource.data.fullName.size() <= 80
+          && validPhone(request.resource.data.phone)
+          && request.resource.data.email == request.auth.token.email
+        ) || (
+          // Event admin accepting invite: must present inviteCode that matches an invite for same email+event.
+          request.resource.data.role == 'eventAdmin'
+          && request.resource.data.status == 'ACTIVE'
+          && request.resource.data.eventId is string
+          && request.resource.data.inviteCode is string
+          && request.resource.data.fullName is string && request.resource.data.fullName.size() >= 2 && request.resource.data.fullName.size() <= 80
+          && request.resource.data.email == request.auth.token.email
+          && exists(/databases/$(database)/documents/eventAdminInvites/$(request.resource.data.inviteCode))
+          && get(/databases/$(database)/documents/eventAdminInvites/$(request.resource.data.inviteCode)).data.email == request.auth.token.email
+          && get(/databases/$(database)/documents/eventAdminInvites/$(request.resource.data.inviteCode)).data.eventId == request.resource.data.eventId
+          && get(/databases/$(database)/documents/eventAdminInvites/$(request.resource.data.inviteCode)).data.active == true
+        )
+      );
+
+      allow update: if signedIn() && (
+        // Master can manage organizer status/markers (cannot grant master role)
+        (isMaster() && resource.data.role == 'organizer'
+          && request.resource.data.role == 'organizer'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt','statusUpdatedAt','statusUpdatedBy','deletedAt','deletedBy','fullName','phone','email'])
+          && request.resource.data.status in ['PENDING','APPROVED','REJECTED','SUSPENDED','DISABLED','DELETED']
+        ) ||
+        // Organizer updating own profile (no role/status escalation)
+        (uid() == userId && resource.data.role == 'organizer'
+          && request.resource.data.role == 'organizer'
+          && request.resource.data.status == resource.data.status
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fullName','phone','photoUrl','email','updatedAt'])
+          && request.resource.data.fullName is string && request.resource.data.fullName.size() >= 2 && request.resource.data.fullName.size() <= 80
+          && validPhone(request.resource.data.phone)
+          && (!('photoUrl' in request.resource.data) || (request.resource.data.photoUrl is string && request.resource.data.photoUrl.size() <= 800 && request.resource.data.photoUrl.matches('https://.*')))
+        ) ||
+        // Event admin updating own basic profile, role/eventId locked
+        (uid() == userId && resource.data.role == 'eventAdmin'
+          && request.resource.data.role == 'eventAdmin'
+          && request.resource.data.eventId == resource.data.eventId
+          && request.resource.data.status == resource.data.status
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fullName','phone','photoUrl','email','updatedAt'])
+        ) ||
+        // Master updating own basic profile only
+        (uid() == userId && isMaster() && resource.data.role == 'master'
+          && request.resource.data.role == 'master'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fullName','phone','photoUrl','email','updatedAt'])
+        )
+      );
+      allow delete: if false;
+    }
+
+    // ---------------- Platform settings ----------------
+    match /platformSettings/{id} {
+      allow read: if true;
+      allow create, update: if isMaster()
+        && request.resource.data.keys().hasOnly(['activationFee','paymentMethod','paymentNumber','accountHolder','paymentInstructions','whatsappNumber','bookingHoldMinutes','invitationUnitPrice','invitationCurrency','invitationMinCards','invitationMaxCards','updatedAt','updatedBy'])
+        && request.resource.data.activationFee is number && request.resource.data.activationFee >= 0
+        && request.resource.data.bookingHoldMinutes is number && request.resource.data.bookingHoldMinutes >= 5 && request.resource.data.bookingHoldMinutes <= 240
+        && (!('invitationUnitPrice' in request.resource.data) || (request.resource.data.invitationUnitPrice is number && request.resource.data.invitationUnitPrice >= 0))
+        && (!('invitationMinCards' in request.resource.data) || (request.resource.data.invitationMinCards is int && request.resource.data.invitationMinCards >= 1))
+        && (!('invitationMaxCards' in request.resource.data) || (request.resource.data.invitationMaxCards is int && request.resource.data.invitationMaxCards >= 1 && request.resource.data.invitationMaxCards <= 20000))
+        && (!('invitationCurrency' in request.resource.data) || (request.resource.data.invitationCurrency is string && request.resource.data.invitationCurrency.size() == 3));
+      allow delete: if false;
+    }
+
+    // ---------------- Event types ----------------
+    match /eventTypes/{typeId} {
+      allow read: if true;
+      allow create: if isOrganizer()
+        && request.resource.data.keys().hasOnly(['name','createdBy','createdAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 40
+        && request.resource.data.createdBy == uid();
+      allow update, delete: if false;
+    }
+
+    // ---------------- Event slug lookup (public read) ----------------
+    match /eventSlugs/{slug} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isOrganizer()
+        && request.resource.data.keys().hasOnly(['eventId','organizerId','createdAt'])
+        && request.resource.data.organizerId == uid()
+        && request.resource.data.eventId is string;
+      allow update: if false;
+      allow delete: if isMaster() || (isOrganizer() && resource.data.organizerId == uid() && isExpiredEvent(resource.data.eventId));
+    }
+
+    match /events/{eventId} {
+      // Use resource.data.organizerId directly (not get() on the same event doc) so
+      // owner-scoped collection queries like where('organizerId','==',uid()) are provably allowed.
+      allow read: if (resource.data.status == 'ACTIVE' && notExpired(resource.data))
+        || isMaster()
+        || (isOrganizer() && resource.data.organizerId == uid())
+        || (isEventAdmin() && myEventId() == eventId);
+      allow create: if isOrganizer()
+        && request.resource.data.organizerId == uid()
+        && request.resource.data.status in ['ACTIVE','PENDING_ACTIVATION']
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.name is string && request.resource.data.name.size() >= 2
+        && request.resource.data.slug is string && request.resource.data.slug.size() >= 2;
+      allow update: if (
+        // Organizer owner or master can edit details / controlled lifecycle fields
+        (isOwner(eventId) || isMaster())
+        && request.resource.data.organizerId == resource.data.organizerId
+        && request.resource.data.slug == resource.data.slug
+        && request.resource.data.createdAt == resource.data.createdAt
+        && (isMaster() || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['date','startTime','endTime','startAt','endAt','expiresAt']))
+        && (
+          isMaster()
+          || (
+            // Organizer cannot self-activate or forge review/activation fields.
+            request.resource.data.status in ['PENDING_ACTIVATION','PENDING_VERIFICATION','SUSPENDED','ACTIVATION_REJECTED','DRAFT', resource.data.status]
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['activatedAt','statusUpdatedBy','statusUpdatedAt'])
+          )
+        )
+      ) || (
+        // Event admin can only pause/resume sales for their event
+        isEventAdmin() && myEventId() == eventId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['salesPaused','updatedAt'])
+      );
+      allow delete: if canPurge(eventId);
+
+      match /ticketCategories/{catId} {
+        allow read: if isActiveEvent(eventId) || isStaff(eventId);
+        allow create: if (isOwner(eventId) || (isOrganizer() && getAfter(/databases/$(database)/documents/events/$(eventId)).data.organizerId == uid()))
+          && request.resource.data.name is string
+          && request.resource.data.price is number && request.resource.data.price > 0
+          && request.resource.data.quantity is int && request.resource.data.quantity > 0
+          && request.resource.data.sold == 0
+          && request.resource.data.reserved == 0;
+        allow update: if isOwner(eventId) || isMaster() || (
+          isStaff(eventId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reserved','sold','updatedAt'])
+          && request.resource.data.reserved is int && request.resource.data.reserved >= 0
+          && request.resource.data.sold is int && request.resource.data.sold >= 0
+        ) || (
+          isCustomer() && isActiveEvent(eventId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reserved','updatedAt'])
+          && request.resource.data.reserved is int && request.resource.data.reserved >= 0
+          && request.resource.data.reserved - resource.data.reserved <= 20
+          && resource.data.reserved - request.resource.data.reserved <= 20
+          && request.resource.data.reserved + resource.data.sold <= resource.data.quantity
+        );
+        allow delete: if canPurge(eventId);
+      }
+
+      // Private payment/admin details: readable by staff, writable by owner/master.
+      match /private/{docId} {
+        allow read: if isStaff(eventId) || (docId == 'payment' && isCustomer() && isActiveEvent(eventId));
+        allow create, update: if isOwner(eventId) || isMaster() || (isOrganizer() && getAfter(/databases/$(database)/documents/events/$(eventId)).data.organizerId == uid());
+        allow delete: if canPurge(eventId);
+      }
+
+      // Bookings belong to the signed-in customer who made them (customerUid). Staff of the event can review them.
+      match /bookings/{bookingId} {
+        allow get: if isStaff(eventId) || (isCustomer() && resource.data.customerUid == uid());
+        allow list: if isStaff(eventId) || (isCustomer() && resource.data.customerUid == uid());
+        allow create: if isCustomer() && isActiveEvent(eventId)
+          && request.resource.data.customerUid == uid()
+          && request.resource.data.reference == bookingId
+          && request.resource.data.eventId == eventId
+          && request.resource.data.status == 'PENDING_PAYMENT'
+          && request.resource.data.quantity is int && request.resource.data.quantity >= 1 && request.resource.data.quantity <= 20
+          && request.resource.data.total is number && request.resource.data.total >= 0
+          && request.resource.data.customerName is string && request.resource.data.customerName.size() >= 2
+          && validPhone(request.resource.data.phone)
+          && request.resource.data.categoryId is string
+          && request.resource.data.total == request.resource.data.unitPrice * request.resource.data.quantity
+          && request.resource.data.unitPrice == get(/databases/$(database)/documents/events/$(eventId)/ticketCategories/$(request.resource.data.categoryId)).data.price;
+        allow update: if (
+          isCustomer() && resource.data.customerUid == uid()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','smsText','smsSubmittedAt','updatedAt','expiredAt'])
+          && resource.data.status in ['PENDING_PAYMENT', 'PENDING_VERIFICATION']
+          && request.resource.data.status in ['PENDING_VERIFICATION','EXPIRED','CANCELLED']
+        ) || (
+          isStaff(eventId)
+          && resource.data.status == 'PENDING_VERIFICATION'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewNote','reviewedAt','reviewedBy','updatedAt','issuedTickets'])
+          && request.resource.data.status in ['APPROVED','REJECTED']
+          && (
+            (request.resource.data.status == 'REJECTED' && !('issuedTickets' in request.resource.data.diff(resource.data).affectedKeys()))
+            || (request.resource.data.status == 'APPROVED' && request.resource.data.issuedTickets is list && request.resource.data.issuedTickets.size() == resource.data.quantity)
+          )
+        );
+        allow delete: if canPurge(eventId);
+      }
+
+      // Tickets: staff can read/manage. Public ticket display uses issuedTickets embedded on booking.
+      match /tickets/{ticketId} {
+        allow read: if isStaff(eventId);
+        allow create: if isStaff(eventId)
+          && request.resource.data.eventId == eventId
+          && request.resource.data.status == 'ISSUED'
+          && request.resource.data.ticketCode is string
+          && request.resource.data.qr is string;
+        allow update: if isStaff(eventId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','checkedInAt','checkedInBy','updatedAt'])
+          && request.resource.data.status in ['ISSUED','CHECKED_IN'];
+        allow delete: if canPurge(eventId);
+      }
+    }
+
+    // ---------------- Event admin invites ----------------
+    match /eventAdminInvites/{inviteId} {
+      allow get: if signedIn() && (request.auth.token.email == resource.data.email || isOrganizer() || isMaster());
+      allow list: if isOrganizer() || isMaster();
+      allow create: if isOrganizer() && request.resource.data.organizerId == uid() && request.resource.data.eventId is string;
+      allow update: if signedIn() && (
+        (request.auth.token.email == resource.data.email
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['acceptedByUid','acceptedAt','active','usedAt'])
+        ) || isOwner(resource.data.eventId) || isMaster()
+      );
+      allow delete: if isMaster() || (isOrganizer() && resource.data.organizerId == uid() && isExpiredEvent(resource.data.eventId));
+    }
+
+    // ---------------- Activation payments (manual, separate) ----------------
+    match /activationPayments/{paymentId} {
+      allow read: if isMaster() || (isOrganizer() && resource.data.organizerId == uid());
+      allow create: if isOrganizer()
+        && request.resource.data.organizerId == uid()
+        && request.resource.data.eventId is string
+        && request.resource.data.status == 'PENDING_VERIFICATION'
+        && request.resource.data.amount is number && request.resource.data.amount >= 0
+        && request.resource.data.smsText is string && request.resource.data.smsText.size() >= 15;
+      allow update: if isMaster()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewNote','reviewedBy','reviewedAt','updatedAt'])
+        && request.resource.data.status in ['APPROVED','REJECTED'];
+      allow delete: if false;
+    }
+
+    // ---------------- Invitations ----------------
+    function invPath(id) { return /databases/$(database)/documents/invitations/$(id); }
+    function invExists(id) { return exists(invPath(id)); }
+    function invData(id) { return get(invPath(id)).data; }
+    function invActive(id) { return invExists(id) && invData(id).status == 'ACTIVE'; }
+    function invOwner(id) { return isOrganizer() && invExists(id) && invData(id).ownerId == uid(); }
+    function settingsData() { return get(/databases/$(database)/documents/platformSettings/main).data; }
+    function invUnit() { return settingsData().get('invitationUnitPrice', 0); }
+    function invMin() { return settingsData().get('invitationMinCards', 10); }
+    function invMax() { return settingsData().get('invitationMaxCards', 1000); }
+    function invCurrency() { return settingsData().get('invitationCurrency', 'TZS'); }
+    function str(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    function invContentOk(d) {
+      return str(d.eventType, 2, 40) && str(d.title, 3, 80) && str(d.hosts, 0, 80) && str(d.message, 0, 600)
+        && str(d.date, 10, 10) && str(d.time, 5, 5) && str(d.venueName, 2, 80) && str(d.location, 2, 120)
+        && str(d.mapsUrl, 0, 500) && str(d.dressCode, 0, 60) && str(d.contactPhone, 0, 20)
+        && d.template in ['royal','emerald','floral','blush','wine','gold','cream','minimal']
+        && d.cards is int && d.cards >= invMin() && d.cards <= invMax()
+        && str(d.accent, 7, 7) && str(d.coverUrl, 0, 800) && str(d.msgTemplateSw, 0, 700) && str(d.msgTemplateEn, 0, 700)
+        && (d.coverUrl == '' || d.coverUrl.matches('^https://.*'))
+        && (d.mapsUrl == '' || d.mapsUrl.matches('^https://.*'));
+    }
+    function invEditable() { return ['eventType','title','hosts','message','date','time','venueName','location','mapsUrl','dressCode','contactPhone','cards','template','accent','coverUrl','msgTemplateSw','msgTemplateEn']; }
+
+    match /invitations/{invId} {
+      allow get: if resource.data.status == 'ACTIVE' || isMaster() || (isOrganizer() && resource.data.ownerId == uid());
+      allow list: if isMaster() || (isOrganizer() && resource.data.ownerId == uid());
+      allow create: if isOrganizer()
+        && request.resource.data.keys().hasOnly(invEditable().concat(['ownerId','ownerName','status','createdAt','updatedAt']))
+        && request.resource.data.ownerId == uid()
+        && request.resource.data.status == 'DRAFT'
+        && str(request.resource.data.ownerName, 0, 80)
+        && invContentOk(request.resource.data);
+      allow update: if
+        (isOrganizer() && resource.data.ownerId == uid() && resource.data.status in ['DRAFT','PAYMENT_REJECTED']
+          && request.resource.data.status == resource.data.status
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(invEditable().concat(['updatedAt']))
+          && invContentOk(request.resource.data))
+        || (isOrganizer() && resource.data.ownerId == uid() && resource.data.status == 'ACTIVE'
+          && request.resource.data.status == 'ACTIVE'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['msgTemplateSw','msgTemplateEn','updatedAt'])
+          && str(request.resource.data.msgTemplateSw, 0, 700) && str(request.resource.data.msgTemplateEn, 0, 700))
+        || (isOrganizer() && resource.data.ownerId == uid() && resource.data.status in ['DRAFT','PAYMENT_REJECTED']
+          && request.resource.data.status == 'PENDING_VERIFICATION'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','paymentId','price','currency','updatedAt'])
+          && invUnit() > 0 && request.resource.data.price == invUnit() * request.resource.data.cards
+          && request.resource.data.currency == invCurrency()
+          && getAfter(/databases/$(database)/documents/invitationPayments/$(request.resource.data.paymentId)).data.invId == invId
+          && getAfter(/databases/$(database)/documents/invitationPayments/$(request.resource.data.paymentId)).data.ownerId == uid()
+          && getAfter(/databases/$(database)/documents/invitationPayments/$(request.resource.data.paymentId)).data.status == 'PENDING_VERIFICATION')
+        || (isMaster()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','activatedAt','reviewedBy','rejectNote','cards','updatedAt'])
+          && request.resource.data.status in ['ACTIVE','PAYMENT_REJECTED','SUSPENDED']);
+      allow delete: if isMaster() || (isOrganizer() && resource.data.ownerId == uid() && resource.data.status in ['DRAFT','PAYMENT_REJECTED']);
+
+      match /guests/{guestId} {
+        allow get: if invActive(invId) || isMaster() || invOwner(invId);
+        allow list: if isMaster() || invOwner(invId);
+        allow create: if invOwner(invId) && invActive(invId)
+          && request.resource.data.keys().hasOnly(['name','phone','seats','status','partySize','checkedIn','createdAt'])
+          && str(request.resource.data.name, 1, 60) && validPhone(request.resource.data.phone)
+          && request.resource.data.seats is int && request.resource.data.seats >= 1 && request.resource.data.seats <= 10
+          && request.resource.data.status == 'INVITED' && request.resource.data.partySize == 0 && request.resource.data.checkedIn == false;
+        allow update: if
+          ((invOwner(invId) || isMaster()) && invActive(invId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','phone','seats','sentVia','sentAt','checkedIn','checkedInAt','checkedInParty'])
+            && str(request.resource.data.name, 1, 60) && validPhone(request.resource.data.phone)
+            && request.resource.data.seats is int && request.resource.data.seats >= 1 && request.resource.data.seats <= 10)
+          || (invActive(invId) && resource.data.checkedIn == false && resource.data.status != 'ATTENDING'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','partySize','respondedAt','attendAs','tableId','tableName','note'])
+            && str(request.resource.data.attendAs, 0, 40) && str(request.resource.data.tableId, 0, 30) && str(request.resource.data.tableName, 0, 60) && str(request.resource.data.note, 0, 300)
+            && request.resource.data.status in ['ATTENDING','DECLINED']
+            && request.resource.data.partySize is int && request.resource.data.partySize <= resource.data.seats
+            && (request.resource.data.status == 'DECLINED' ? request.resource.data.partySize == 0 : request.resource.data.partySize >= 1));
+        allow delete: if invOwner(invId) || isMaster();
+      }
+
+      match /tables/{tableId} {
+        allow get, list: if invActive(invId) || isMaster() || invOwner(invId);
+        allow create: if invOwner(invId) && invActive(invId)
+          && request.resource.data.keys().hasOnly(['name','group','capacity','taken','createdAt'])
+          && str(request.resource.data.name, 1, 60) && str(request.resource.data.group, 1, 40)
+          && request.resource.data.capacity is int && request.resource.data.capacity >= 1 && request.resource.data.capacity <= 50
+          && request.resource.data.taken == 0;
+        allow update: if (invOwner(invId) && invActive(invId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','group','capacity'])
+            && str(request.resource.data.name, 1, 60) && str(request.resource.data.group, 1, 40)
+            && request.resource.data.capacity is int && request.resource.data.capacity >= 1 && request.resource.data.capacity <= 50)
+          || (invActive(invId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['taken'])
+            && request.resource.data.taken is int && request.resource.data.taken >= 0 && request.resource.data.taken <= resource.data.capacity
+            && request.resource.data.taken - resource.data.taken <= 10 && resource.data.taken - request.resource.data.taken <= 10);
+        allow delete: if invOwner(invId) || isMaster();
+      }
+    }
+
+    match /invitationFeedback/{fbId} {
+      allow create: if request.resource.data.keys().hasOnly(['invId','guestId','name','phone','message','createdAt'])
+        && str(request.resource.data.invId, 4, 20) && invActive(request.resource.data.invId)
+        && str(request.resource.data.guestId, 0, 20) && str(request.resource.data.name, 0, 60) && str(request.resource.data.phone, 0, 20)
+        && str(request.resource.data.message, 3, 500);
+      allow read, delete: if isMaster();
+      allow update: if false;
+    }
+
+    match /invitationPayments/{paymentId} {
+      allow read: if isMaster() || (isOrganizer() && resource.data.ownerId == uid());
+      allow create: if isOrganizer()
+        && request.resource.data.keys().hasOnly(['invId','invTitle','ownerId','ownerName','reference','purpose','cards','unitPrice','amount','currency','provider','smsText','status','paymentTo','createdAt','updatedAt'])
+        && request.resource.data.ownerId == uid()
+        && request.resource.data.status == 'PENDING_VERIFICATION'
+        && request.resource.data.provider == 'manual'
+        && invOwner(request.resource.data.invId)
+        && invUnit() > 0 && request.resource.data.unitPrice == invUnit()
+        && request.resource.data.cards is int && request.resource.data.cards >= 1 && request.resource.data.cards <= invMax()
+        && request.resource.data.amount == invUnit() * request.resource.data.cards
+        && request.resource.data.currency == invCurrency()
+        && ((request.resource.data.purpose == 'initial' && request.resource.data.cards == invData(request.resource.data.invId).cards && invData(request.resource.data.invId).status in ['DRAFT','PAYMENT_REJECTED'])
+          || (request.resource.data.purpose == 'topup' && invActive(request.resource.data.invId)))
+        && str(request.resource.data.smsText, 15, 2000);
+      allow update: if isMaster()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewNote','reviewedBy','reviewedAt','updatedAt'])
+        && request.resource.data.status in ['APPROVED','REJECTED'];
+      allow delete: if false;
+    }
+
+    // ---------------- Contributions (free system) ----------------
+    function cPath(id) { return /databases/$(database)/documents/contributions/$(id); }
+    function cExists(id) { return exists(cPath(id)); }
+    function cData(id) { return get(cPath(id)).data; }
+    function cLive(id) { return cExists(id) && cData(id).status == 'ACTIVE'; }
+    function cOwner(id) { return isOrganizer() && cExists(id) && cData(id).ownerId == uid(); }
+    function money(v) { return v is number && v >= 0 && v <= 100000000000; }
+    function cOk(d) {
+      return str(d.title, 3, 80) && str(d.description, 0, 600) && str(d.category, 0, 20) && money(d.goal) && str(d.currency, 3, 3)
+        && str(d.deadline, 0, 10) && str(d.coverUrl, 0, 500) && str(d.accent, 0, 7) && str(d.payProvider, 0, 40) && str(d.payNumber, 1, 40)
+        && str(d.payName, 1, 80) && str(d.payNote, 0, 400) && d.showMembers is bool && d.allowSelfJoin is bool && str(d.msgSw, 0, 700) && str(d.msgEn, 0, 700)
+        && money(d.raised) && d.membersCount is int && d.membersCount >= 0 && d.membersCount <= 2000;
+    }
+    function cKeys() { return ['title','description','category','goal','currency','deadline','coverUrl','accent','payProvider','payNumber','payName','payNote','showMembers','allowSelfJoin','msgSw','msgEn','raised','membersCount','ownerId','ownerName','status','createdAt','updatedAt']; }
+
+    match /contributions/{cid} {
+      allow get: if true;
+      allow list: if isMaster() || (isOrganizer() && resource.data.ownerId == uid());
+      allow create: if isOrganizer() && request.resource.data.keys().hasOnly(cKeys())
+        && request.resource.data.ownerId == uid() && request.resource.data.status == 'ACTIVE'
+        && request.resource.data.raised == 0 && request.resource.data.membersCount == 0 && cOk(request.resource.data);
+      allow update: if (isOrganizer() && resource.data.ownerId == uid() && resource.data.status in ['ACTIVE','CLOSED']
+          && request.resource.data.keys().hasOnly(cKeys()) && request.resource.data.ownerId == resource.data.ownerId
+          && request.resource.data.status in ['ACTIVE','CLOSED'] && cOk(request.resource.data))
+        || (isMaster() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt']) && request.resource.data.status in ['ACTIVE','CLOSED','SUSPENDED'])
+        || (resource.data.status == 'ACTIVE' && resource.data.allowSelfJoin == true
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['membersCount'])
+          && request.resource.data.membersCount == resource.data.membersCount + 1);
+      allow delete: if isMaster() || (isOrganizer() && resource.data.ownerId == uid());
+
+      match /members/{mid} {
+        allow get: if cExists(cid) && cData(cid).status != 'SUSPENDED';
+        allow list: if isMaster() || cOwner(cid) || (cLive(cid) && cData(cid).showMembers == true);
+        allow create: if request.resource.data.keys().hasOnly(['name','pledge','paid','addedBy','remindCount','createdAt'])
+          && str(request.resource.data.name, 2, 60) && money(request.resource.data.pledge) && request.resource.data.paid == 0
+          && request.resource.data.remindCount == 0
+          && ((cOwner(cid) && request.resource.data.addedBy == 'owner')
+            || (cLive(cid) && cData(cid).allowSelfJoin == true && request.resource.data.addedBy == 'self'));
+        allow update: if cOwner(cid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','pledge','paid','note','remindedAt','remindCount'])
+          && str(request.resource.data.name, 2, 60) && money(request.resource.data.pledge) && money(request.resource.data.paid);
+        allow delete: if cOwner(cid) || isMaster();
+      }
+      match /private/{mid} {
+        allow read: if cOwner(cid) || isMaster();
+        allow create: if request.resource.data.keys().hasOnly(['phone']) && str(request.resource.data.phone, 0, 20)
+          && (cOwner(cid) || (cLive(cid) && cData(cid).allowSelfJoin == true));
+        allow update: if cOwner(cid) && request.resource.data.keys().hasOnly(['phone']) && str(request.resource.data.phone, 0, 20);
+        allow delete: if cOwner(cid) || isMaster();
+      }
+      match /payments/{pid} {
+        allow read: if cOwner(cid) || isMaster();
+        allow create: if request.resource.data.keys().hasOnly(['memberId','memberName','amount','method','reference','note','source','status','createdAt','updatedAt'])
+          && request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.amount <= 100000000000
+          && str(request.resource.data.memberName, 1, 60) && str(request.resource.data.method, 0, 40) && str(request.resource.data.reference, 0, 60) && str(request.resource.data.note, 0, 300)
+          && exists(/databases/$(database)/documents/contributions/$(cid)/members/$(request.resource.data.memberId))
+          && ((cOwner(cid) && request.resource.data.source == 'owner' && request.resource.data.status == 'APPROVED')
+            || (cLive(cid) && request.resource.data.source == 'claim' && request.resource.data.status == 'PENDING'));
+        allow update: if cOwner(cid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt','updatedAt'])
+          && resource.data.status == 'PENDING' && request.resource.data.status in ['APPROVED','REJECTED'];
+        allow delete: if cOwner(cid) || isMaster();
+      }
+    }
+
+    // ---------------- Activity logs ----------------
+    match /activityLogs/{id} {
+      allow read: if isMaster();
+      allow create: if signedIn();
+      allow update, delete: if false;
+    }
+
+    // Default deny
+    match /{document=**} { allow read, write: if false; }
+  }
+}
+
+
+
+
+

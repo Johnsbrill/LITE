@@ -1,0 +1,30 @@
+/* LITE design tokens - aligned to Stitch: Minimalist Corporate & Technical.
+   Brand: Midnight Navy #080B12, Surface #111827, Electric Blue #2563EB, White #F8FAFC, Muted Slate #94A3B8. */
+:root{
+  --navy-950:#05080f;--navy-900:#080B12;--navy-800:#111827;--navy-700:#1E2638;
+  --blue-600:#1d4fd7;--blue-500:#2563EB;--blue-400:#3b82f6;--blue-100:#dbeafe;--blue-50:#eff6ff;
+
+  --bg:#f8fafc;--surface:#ffffff;--surface-2:#f1f5f9;--surface-3:#e2e8f0;
+  --text:#0f172a;--text-2:#334155;--muted:#64748b;--border:#e2e8f0;--border-strong:#cbd5e1;
+  --primary:#2563EB;--primary-hover:#1d4fd7;--on-primary:#ffffff;--primary-soft:#eff6ff;--ring:rgba(37,99,235,.28);
+  --success:#059669;--success-soft:#ecfdf5;--warning:#d97706;--warning-soft:#fffbeb;--danger:#dc2626;--danger-soft:#fef2f2;--info:#2563EB;--info-soft:#eff6ff;
+  --sidebar-bg:#111827;--sidebar-text:#94A3B8;--sidebar-active:rgba(37,99,235,.14);
+  --shadow-sm:0 1px 2px rgba(15,23,42,.05);--shadow:0 1px 3px rgba(15,23,42,.06),0 8px 24px rgba(15,23,42,.06);--shadow-lg:0 20px 48px -16px rgba(15,23,42,.22);
+
+  --r-sm:6px;--r:8px;--r-lg:12px;--r-pill:999px;
+  --font:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+  --mono:'Red Hat Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --fs-xs:.75rem;--fs-sm:.8125rem;--fs-base:.9375rem;--fs-lg:1.0625rem;--fs-xl:1.25rem;--fs-2xl:1.625rem;--fs-3xl:2.25rem;
+  --ease:cubic-bezier(.2,0,0,1);--dur:.12s;
+  --control-h:44px;
+  color-scheme:light;
+}
+[data-theme="dark"]{
+  --bg:#080B12;--surface:#111827;--surface-2:#141B2B;--surface-3:#1E2638;
+  --text:#F8FAFC;--text-2:#CBD5E1;--muted:#94A3B8;--border:#293040;--border-strong:#334155;
+  --primary:#2563EB;--primary-hover:#3b82f6;--on-primary:#F8FAFC;--primary-soft:rgba(37,99,235,.14);--ring:rgba(37,99,235,.35);
+  --success:#10B981;--success-soft:rgba(16,185,129,.12);--warning:#F59E0B;--warning-soft:rgba(245,158,11,.12);--danger:#EF4444;--danger-soft:rgba(239,68,68,.12);--info:#3b82f6;--info-soft:rgba(37,99,235,.14);
+  --sidebar-bg:#0b1220;--sidebar-text:#94A3B8;--sidebar-active:rgba(37,99,235,.16);
+  --shadow-sm:0 1px 2px rgba(0,0,0,.35);--shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.28);--shadow-lg:0 24px 60px -20px rgba(0,0,0,.6);
+  color-scheme:dark;
+}

@@ -1,0 +1,4 @@
+// Single place that pins the Firebase SDK version (loaded from Google's CDN, no bundler needed).
+export { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+export { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+export { getFirestore, connectFirestoreEmulator, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, collection, query, where, orderBy, limit, getCountFromServer, runTransaction, writeBatch, serverTimestamp, increment, deleteField } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";

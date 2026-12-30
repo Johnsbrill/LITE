@@ -1,0 +1,5 @@
+Vendored third-party libraries (all MIT licensed):
+- qrcode-generator 1.4.4 (Kazuhiko Arase) - QR code generation
+- jsQR 1.4.0 (Cosmo Wolfe) - QR code scanning from camera frames
+- jsPDF 2.5.1 (James Hall / yWorks) - PDF ticket generation
+- Lucide icons (lucide-static 0.468.0) - ISC License, https://lucide.dev - inlined in js/components/icons.js
