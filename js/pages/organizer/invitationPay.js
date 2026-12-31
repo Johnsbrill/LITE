@@ -2,7 +2,7 @@ import { html, mount, alertBox, busy, copyLine, badge, empty, ico, stepper } fro
 import { t } from '../../i18n/i18n.js';
 import { getInvitation, getInvitationSettings, submitInvitationPayment, totalPrice } from '../../services/invitations.js';
 import { money } from '../../utils/format.js';
-import { waLink } from '../../utils/whatsapp.js';
+import { waLink, sendWithWhatsApp } from '../../utils/whatsapp.js';
 import { formData, showErrors } from '../../utils/validate.js';
 import { store } from '../../store.js';
 import { fail, ok } from '../../components/toast.js';
@@ -39,6 +39,6 @@ export async function render({ outlet, params, query, rerender, navigate }) {
   f.addEventListener('submit', async e => {
     e.preventDefault(); const d = formData(f);
     if (!showErrors(f, d.smsText.length < 15 ? { smsText: t('pay.smsShort') } : {})) return;
-    try { await busy(f.querySelector('button[type=submit]'), () => submitInvitationPayment({ invId: inv.id, smsText: d.smsText, topupCards: topupMode ? qty : 0 })); ok(t('pay.submitted')); confetti(); if (topupMode) navigate('/organizer/invitation/' + inv.id); else rerender(); } catch (x) { fail(x.message); }
+    try { await busy(f.querySelector('button[type=submit]'), () => sendWithWhatsApp(s.whatsappNumber, () => submitInvitationPayment({ invId: inv.id, smsText: d.smsText, topupCards: topupMode ? qty : 0 }), () => t('wa.invitationPaid', { title: inv.title, id: inv.id, cards: topupMode ? qty : inv.cards, amount: money(totalPrice(s.unitPrice, topupMode ? qty : inv.cards), s.currency), name: store.user?.profile?.fullName || '', sms: d.smsText }))); ok(t('pay.submitted')); confetti(); if (topupMode) navigate('/organizer/invitation/' + inv.id); else rerender(); } catch (x) { fail(x.message); }
   });
 }

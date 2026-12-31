@@ -6,6 +6,7 @@ import { money, toDate } from '../utils/format.js';
 import { formData, showErrors } from '../utils/validate.js';
 import { fail, ok } from '../components/toast.js';
 import { confirmDialog } from '../components/modal.js';
+import { sendWithWhatsApp, waLink, waNumber } from '../utils/whatsapp.js';
 import { siteFrame, wireSiteChrome } from '../components/eventSite.js';
 
 export async function render({ outlet, params, navigate, cleanup, rerender, user }) {
@@ -34,13 +35,13 @@ export async function render({ outlet, params, navigate, cleanup, rerender, user
     const f = outlet.querySelector('#f');
     f.addEventListener('submit', async e => {
       e.preventDefault(); const d = formData(f); if (!showErrors(f, d.smsText.length < 15 ? { smsText: t('pay.smsShort') } : {})) return;
-      try { await busy(f.querySelector('button'), () => call('submitPaymentConfirmation', { slug, reference, smsText: d.smsText })); ok(t('pay.submitted')); rerender(); } catch (x) { fail(x.message); }
+      try { await busy(f.querySelector('button'), () => sendWithWhatsApp(p.whatsapp || p.number, () => call('submitPaymentConfirmation', { slug, reference, smsText: d.smsText }), () => t('wa.ticketPaid', { event: ev.name, ref: reference, name: b.customerName, phone: b.phone || '', qty: b.quantity, cat: b.categoryName, amount: money(b.total, ev.currency || b.currency), sms: d.smsText }))); ok(t('pay.submitted')); rerender(); } catch (x) { fail(x.message); }
     });
     outlet.querySelector('#cancelBk').onclick = () => doCancel();
     return;
   }
   if (b.status === 'PENDING_VERIFICATION') {
-    frame(html`<div class="es-card center">${head}${alertBox(t('pay.waiting'), 'success')}<div class="row" style="justify-content:center"><button class="es-btn ghost" id="chk">${t('pay.check')}</button><a class="es-btn ghost" href="#/e/${slug}/account">${t('es.myAccount')}</a><button class="es-btn ghost" id="cancelBk">${t('site.cancel')}</button></div></div>`);
+    frame(html`<div class="es-card center">${head}${alertBox(t('pay.waiting'), 'success')}<div class="row" style="justify-content:center">${waNumber(r.payment?.whatsapp || r.payment?.number) ? html`<a class="es-btn" target="_blank" rel="noopener" href="${waLink(r.payment.whatsapp || r.payment.number, t('wa.ticketPaid', { event: ev.name, ref: reference, name: b.customerName, phone: b.phone || '', qty: b.quantity, cat: b.categoryName, amount: money(b.total, ev.currency || b.currency), sms: '-' }))}">${t('pay.whatsappSend')}</a>` : ''}<button class="es-btn ghost" id="chk">${t('pay.check')}</button><a class="es-btn ghost" href="#/e/${slug}/account">${t('es.myAccount')}</a><button class="es-btn ghost" id="cancelBk">${t('site.cancel')}</button></div></div>`);
     outlet.querySelector('#cancelBk').onclick = () => doCancel();
     outlet.querySelector('#chk').onclick = () => rerender();
     const id = setInterval(async () => { try { const x = await call('lookupBooking', { slug, reference }); if (x.booking.status !== 'PENDING_VERIFICATION') rerender(); } catch { /* transient */ } }, 20000); id?.unref?.(); cleanup(() => clearInterval(id));

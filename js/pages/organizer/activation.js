@@ -4,12 +4,12 @@ import { getEvent, getSettings } from '../../services/data.js';
 import { call } from '../../services/api.js';
 import { money } from '../../utils/format.js';
 import { eventUrl } from '../../utils/share.js';
-import { waLink } from '../../utils/whatsapp.js';
+import { waLink, sendWithWhatsApp } from '../../utils/whatsapp.js';
 import { formData, showErrors } from '../../utils/validate.js';
 import { fail, ok } from '../../components/toast.js';
 
 // Wizard steps 5-6: activation payment, then waiting for Master Admin approval. Nothing here marks anything active.
-export async function render({ outlet, params, rerender }) {
+export async function render({ outlet, params, rerender, user }) {
   const [ev, s] = await Promise.all([getEvent(params.eventId), getSettings()]);
   if (!ev) return mount(outlet, empty(t('event.notFound'), '', 'search'));
   const idx = ev.status === 'ACTIVE' ? 6 : ev.status === 'PENDING_VERIFICATION' ? 5 : 4;
@@ -34,6 +34,6 @@ export async function render({ outlet, params, rerender }) {
   const f = outlet.querySelector('#f');
   f.addEventListener('submit', async e => {
     e.preventDefault(); const d = formData(f); if (!showErrors(f, d.smsText.length < 15 ? { smsText: t('pay.smsShort') } : {})) return;
-    try { await busy(f.querySelector('button[type=submit]'), () => call('submitActivationPayment', { eventId: ev.id, smsText: d.smsText })); ok(t('pay.submitted')); rerender(); } catch (x) { fail(x.message); }
+    try { await busy(f.querySelector('button[type=submit]'), () => sendWithWhatsApp(s.whatsappNumber, () => call('submitActivationPayment', { eventId: ev.id, smsText: d.smsText }), () => t('wa.activationPaid', { event: ev.name, id: ev.id, amount: money(s.activationFee), name: user?.profile?.fullName || '', sms: d.smsText }))); ok(t('pay.submitted')); rerender(); } catch (x) { fail(x.message); }
   });
 }

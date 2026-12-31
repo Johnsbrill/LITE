@@ -1079,5 +1079,11 @@ export default {
   "es.admit": "INGIA MMOJA",
   "es.closesAtStart": "Mauzo yanafungwa tukio linapoanza",
   "es.opensAt": "Mauzo yanaanza {d}",
-  "err.permission": "Database imekataa ruhusa. Hakikisha umeingia na akaunti sahihi, na kwamba firestore.rules ya sasa imechapishwa (Publish) kwenye Firebase (angalia README, \"Fix: Missing or insufficient permissions\")."
+  "err.permission": "Database imekataa ruhusa. Hakikisha umeingia na akaunti sahihi, na kwamba firestore.rules ya sasa imechapishwa (Publish) kwenye Firebase (angalia README, \"Fix: Missing or insufficient permissions\").",
+  "pay.whatsapp": "Namba ya WhatsApp ya kupokea taarifa za malipo (hiari)",
+  "pay.whatsappHint": "Mteja akishalipa na kubonyeza tuma, WhatsApp itafunguka na taarifa za malipo zikielekezwa kwenye namba hii. Ikiachwa wazi, namba ya malipo itatumika.",
+  "pay.whatsappSend": "Tuma taarifa za malipo WhatsApp",
+  "wa.ticketPaid": "Habari, nimelipia tiketi.\nTukio: {event}\nKumbukumbu: {ref}\nJina: {name}\nSimu: {phone}\nTiketi: {qty} x {cat}\nKiasi: {amount}\n\nUjumbe wa malipo:\n{sms}",
+  "wa.invitationPaid": "Habari LITE, nimelipia mwaliko wangu: {title} (ID {id}).\nKadi: {cards}\nKiasi: {amount}\nJina: {name}\n\nUjumbe wa malipo:\n{sms}",
+  "wa.activationPaid": "Habari LITE, nimelipia ada ya kuwasha \"{event}\" (ID {id}).\nKiasi: {amount}\nJina: {name}\n\nUjumbe wa malipo:\n{sms}"
 };

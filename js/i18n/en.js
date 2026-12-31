@@ -1079,5 +1079,12 @@ export default {
   "es.admit": "ADMIT ONE",
   "es.closesAtStart": "Sales close when the event starts",
   "es.opensAt": "Sales open {d}",
-  "err.permission": "Permission denied by the database rules. Check that you are signed in with the correct account type, and that the latest firestore.rules are published in Firebase (see README, \"Fix: Missing or insufficient permissions\")."
+
+  "err.permission": "Permission denied by the database rules. Check that you are signed in with the correct account type, and that the latest firestore.rules are published in Firebase (see README, \"Fix: Missing or insufficient permissions\").",
+  "pay.whatsapp": "WhatsApp number for payment alerts (optional)",
+  "pay.whatsappHint": "After a customer pays and presses send, WhatsApp opens with the payment details addressed to this number. If empty, the payment number is used.",
+  "pay.whatsappSend": "Send payment details on WhatsApp",
+  "wa.ticketPaid": "Hello, I have paid for tickets.\nEvent: {event}\nReference: {ref}\nName: {name}\nPhone: {phone}\nTickets: {qty} x {cat}\nAmount: {amount}\n\nPayment message:\n{sms}",
+  "wa.invitationPaid": "Hello LITE, I have paid for my invitation: {title} (ID {id}).\nCards: {cards}\nAmount: {amount}\nName: {name}\n\nPayment message:\n{sms}",
+  "wa.activationPaid": "Hello LITE, I have paid the activation fee for \"{event}\" (ID {id}).\nAmount: {amount}\nName: {name}\n\nPayment message:\n{sms}"
 };

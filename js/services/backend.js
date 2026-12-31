@@ -263,7 +263,7 @@ export async function createTicketEvent(payload) {
   const names = new Set();
   for (const c of cats) { const k = c.name.toLowerCase(); need(!names.has(k), `Duplicate ticket category: ${c.name}`); names.add(k); c.salesEnd = startAt.toISOString(); if (c.salesStart) need(new Date(c.salesStart) < startAt, `Sales must start before the event starts (${c.name}).`); }
   // payment details (manual mobile money)
-  const pay = { method: required(payment.method, "Payment method", 60), number: required(payment.number, "Payment number", 40), holderName: required(payment.holderName, "Account holder name", 80), instructions: str(payment.instructions, 500) };
+  const pay = { method: required(payment.method, "Payment method", 60), number: required(payment.number, "Payment number", 40), holderName: required(payment.holderName, "Account holder name", 80), instructions: str(payment.instructions, 500), whatsapp: digits(payment.whatsapp || "") };
   // event admin invite
   const adminName = required(admin.fullName, "Event admin name", 80);
   const adminEmail = str(admin.email, 120).toLowerCase(); need(emailOk(adminEmail), "Enter a valid event admin email.");
@@ -336,6 +336,7 @@ export async function updateEventDetails({ eventId, event, payment }) {
     if ("number" in payment) pay.number = required(payment.number, "Payment number", 40);
     if ("holderName" in payment) pay.holderName = required(payment.holderName, "Account holder name", 80);
     if ("instructions" in payment) pay.instructions = str(payment.instructions, 500);
+    if ("whatsapp" in payment) pay.whatsapp = digits(payment.whatsapp || "");
     pay.updatedAt = serverTimestamp(); pay.updatedBy = uid();
     await setDoc(doc(db, "events", eventId, "private", "payment"), pay, { merge: true });
   }
@@ -529,10 +530,10 @@ export async function lookupBooking({ slug, reference }) {
   b = await releaseExpiredHold(eventId, b);
   const ev = await eventForCustomer(eventId, b);
   let payment = {};
-  if (b.status === "PENDING_PAYMENT") { try { const p = await getDoc(doc(db, "events", eventId, "private", "payment")); if (p.exists()) payment = p.data(); } catch { /* ignore */ } }
+  if (b.status === "PENDING_PAYMENT" || b.status === "PENDING_VERIFICATION") { try { const p = await getDoc(doc(db, "events", eventId, "private", "payment")); if (p.exists()) payment = p.data(); } catch { /* ignore */ } }
   const tickets = b.status === "APPROVED" && Array.isArray(b.issuedTickets) ? b.issuedTickets : [];
   const safeBooking = { ...b }; delete safeBooking.smsText;
-  return { booking: safeBooking, event: { id: ev.id, name: ev.name, slug: ev.slug, currency: ev.currency || b.currency || "TZS", venueName: ev.venueName, location: ev.location, startAt: ev.startAt, startTime: ev.startTime, endTime: ev.endTime, endAt: ev.endAt, posterUrl: ev.posterUrl, accentColor: ev.accentColor, organizerId: ev.organizerId }, payment: { method: payment.method || "", number: payment.number || "", holderName: payment.holderName || "", instructions: payment.instructions || "" }, tickets };
+  return { booking: safeBooking, event: { id: ev.id, name: ev.name, slug: ev.slug, currency: ev.currency || b.currency || "TZS", venueName: ev.venueName, location: ev.location, startAt: ev.startAt, startTime: ev.startTime, endTime: ev.endTime, endAt: ev.endAt, posterUrl: ev.posterUrl, accentColor: ev.accentColor, organizerId: ev.organizerId }, payment: { method: payment.method || "", number: payment.number || "", holderName: payment.holderName || "", instructions: payment.instructions || "", whatsapp: payment.whatsapp || "" }, tickets };
 }
 
 export async function deleteEventWebsite({ eventId }) {
