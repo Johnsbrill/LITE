@@ -145,6 +145,7 @@ export async function updatePlatformSettings(data) {
   for (const k of ["paymentMethod","paymentNumber","accountHolder","paymentInstructions","whatsappNumber"]) if (k in data) next[k] = str(data[k], 300);
   if (next.whatsappNumber) next.whatsappNumber = digits(next.whatsappNumber);
   if ("bookingHoldMinutes" in data) next.bookingHoldMinutes = intRange(data.bookingHoldMinutes, 5, 240, "Booking hold minutes");
+  if ("vendorCommissionPct" in data) { const v = Number(data.vendorCommissionPct); need(Number.isFinite(v) && v >= 0 && v <= 50, "Commission must be between 0 and 50 percent."); next.vendorCommissionPct = Math.round(v * 100) / 100; }
   next.updatedAt = serverTimestamp(); next.updatedBy = uid();
   await setDoc(doc(db, "platformSettings", "main"), next, { merge: true });
   await logActivity("SETTINGS_UPDATED", "Platform settings updated");

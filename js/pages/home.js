@@ -16,6 +16,7 @@ export function render({ outlet }) {
         ${hasPortal(u)
           ? html`<a class="btn lg" href="#${homeFor(u)}">${t('nav.dashboard')} ${ico('arrowR')}</a>`
           : html`<a class="btn lg" href="#/register">${t('home.create')} ${ico('arrowR')}</a><a class="btn secondary lg" href="#/login">${t('nav.login')}</a>`}
+        <a class="btn ghost lg" href="#/vendors">${ico('handshake')} ${t('vc.navVendors')}</a>
       </div>
       <div class="landing-trust">
         <span>${ico('shield')} ${t('home.trust1')}</span>

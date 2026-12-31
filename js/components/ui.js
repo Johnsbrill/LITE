@@ -15,7 +15,7 @@ export function on(root, evt, sel, fn) { root.addEventListener(evt, e => { const
 export const safeUrl = u => { try { const x = new URL(u); return (x.protocol === 'https:' || x.protocol === 'http:') ? x.href : ''; } catch { return ''; } };
 
 const BADGE = {
-  APPROVED: 'success', ACTIVE: 'success', ISSUED: 'info', CHECKED_IN: 'success',
+  APPROVED: 'success', ACTIVE: 'success', VERIFIED: 'success', CONFIRMED: 'success', COMPLETED: 'success', REQUESTED: 'warning', DECLINED: 'danger', ISSUED: 'info', CHECKED_IN: 'success',
   PENDING: 'warning', PENDING_ACTIVATION: 'warning', PENDING_VERIFICATION: 'warning', PENDING_PAYMENT: 'warning',
   REJECTED: 'danger', SUSPENDED: 'danger', EXPIRED: 'danger', ACTIVATION_REJECTED: 'danger', CANCELLED: 'danger',
 };

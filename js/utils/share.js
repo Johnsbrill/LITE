@@ -6,3 +6,10 @@ export function eventUrl(slug) {
   if (appConfig.cleanShareUrls && !local) return `${origin}/e/${slug}`;
   return `${origin}${pathname}#/e/${slug}`;
 }
+
+export function cleanUrl(path) {
+  const { origin, pathname, hostname } = location;
+  const local = ['localhost', '127.0.0.1'].includes(hostname) || origin.startsWith('file');
+  return appConfig.cleanShareUrls && !local ? `${origin}${path}` : `${origin}${pathname}#${path}`;
+}
+export const vendorUrl = id => cleanUrl(`/vendors/${id}`);

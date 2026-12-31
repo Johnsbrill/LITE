@@ -16,14 +16,22 @@ export const ogImage = url => {
 
 const fmtDate = (iso, lang) => { const d = new Date(iso); return isNaN(d) ? '' : `${d.getUTCDate()} ${MONTHS[lang][d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
 
+const VENDOR_CATS = {
+  en: { mc: 'MC / Host', dj: 'DJ', photographer: 'Photographer', videographer: 'Videographer', content: 'Content creator', decor: 'Decor', makeup: 'Makeup & beauty', sound: 'Sound & lighting', cake: 'Cakes & desserts', catering: 'Catering' },
+  sw: { mc: 'MC / Mshereheshaji', dj: 'DJ', photographer: 'Mpiga picha', videographer: 'Mpiga video', content: 'Content creator', decor: 'Mapambo', makeup: 'Make-up na urembo', sound: 'Sauti na taa', cake: 'Keki na vitafunwa', catering: 'Upishi' },
+};
+const ROUTE = { i: 'i', c: 'c', e: 'e', v: 'vendors' };
+
 export async function buildOg({ kind, id, gid, origin, href, lang, projectId }) {
-  const k = ['i', 'c', 'e'].includes(kind) ? kind : 'i';
+  const k = ['i', 'c', 'e', 'v'].includes(kind) ? kind : 'i';
   const pid = projectId;
-  const okId = /^[a-z0-9-]{3,60}$/.test(id || '');
-  let inv = null, guest = null, con = null, ev = null;
+  const okId = k === 'v' ? /^[A-Za-z0-9]{6,40}$/.test(id || '') : /^[a-z0-9-]{3,60}$/.test(id || '');
+  const sub = /^[A-Za-z0-9_-]{4,40}$/.test(gid || '') ? gid : '';
+  let inv = null, guest = null, con = null, ev = null, ven = null;
   if (pid && okId) {
     try {
       if (k === 'c') { con = await fetchDoc(pid, `contributions/${id}`); if (con && con.status === 'SUSPENDED') con = null; }
+      else if (k === 'v') { ven = await fetchDoc(pid, `vendors/${id}`); if (ven && ven.status !== 'VERIFIED') ven = null; }
       else if (k === 'e') {
         const slug = await fetchDoc(pid, `eventSlugs/${id}`);
         ev = slug?.eventId ? await fetchDoc(pid, `events/${slug.eventId}`) : null;
@@ -31,16 +39,21 @@ export async function buildOg({ kind, id, gid, origin, href, lang, projectId }) 
       } else {
         inv = await fetchDoc(pid, `invitations/${id}`);
         if (inv && inv.status !== 'ACTIVE') inv = null;
-        if (inv && /^[a-z0-9]{6,30}$/.test(gid || '')) guest = await fetchDoc(pid, `invitations/${id}/guests/${gid}`);
+        if (inv && sub) guest = await fetchDoc(pid, `invitations/${id}/guests/${sub}`);
       }
-    } catch { inv = con = ev = null; }
+    } catch { inv = con = ev = ven = null; }
   }
-  const target = `${origin}/#/${k}/${esc(id || '')}${gid ? '/' + esc(gid) : ''}`;
+  const target = `${origin}/#/${ROUTE[k]}/${esc(id || '')}${sub ? '/' + esc(sub) : ''}`;
   let title = 'LITE — Digital invitations', desc = 'Create and share beautiful digital invitations with LITE.', image = '';
   if (k === 'c') {
     title = con ? (lang === 'sw' ? `Mchango: ${con.title}` : `Contribution: ${con.title}`) : 'LITE — Contributions';
     desc = con ? [con.description, con.goal ? (lang === 'sw' ? `Lengo: ${con.currency} ${Number(con.goal).toLocaleString('en')}` : `Goal: ${con.currency} ${Number(con.goal).toLocaleString('en')}`) : ''].filter(Boolean).join(' — ').slice(0, 200) : 'Collect and track group contributions with LITE.';
     image = con ? ogImage(con.coverUrl) : '';
+  } else if (k === 'v') {
+    const cat = ven ? (VENDOR_CATS[lang][ven.category] || '') : '';
+    title = ven ? `${ven.name} — ${[cat, ven.city].filter(Boolean).join(' · ')}` : 'LITE — Vendor Connect';
+    desc = ven ? [ven.bio ? String(ven.bio).replace(/\s+/g, ' ').slice(0, 140) : '', ven.rateFrom ? (lang === 'sw' ? `Kuanzia ${ven.currency || 'TZS'} ${Number(ven.rateFrom).toLocaleString('en')}` : `From ${ven.currency || 'TZS'} ${Number(ven.rateFrom).toLocaleString('en')}`) : '', lang === 'sw' ? 'Mthibitishwa na LITE. Weka booking mtandaoni.' : 'Verified on LITE. Book online.'].filter(Boolean).join(' — ').slice(0, 220) : 'Find verified MCs, DJs, photographers and content creators on LITE.';
+    image = ven ? ogImage(ven.coverUrl || ven.photoUrl) : '';
   } else if (k === 'e') {
     title = ev ? (lang === 'sw' ? `Tiketi: ${ev.name}` : `Tickets: ${ev.name}`) : 'LITE — Event tickets';
     desc = ev ? [fmtDate(ev.startAt, lang), ev.startTime, [ev.venueName, ev.location].filter(Boolean).join(', ')].filter(Boolean).join(' · ') + (lang === 'sw' ? ' — Nunua tiketi mtandaoni.' : ' — Buy your tickets online.') : 'Buy event tickets online with LITE.';

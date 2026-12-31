@@ -10,6 +10,14 @@ const walk = (d, out = []) => { for (const n of readdirSync(d)) { if (['node_mod
 const files = walk(ROOT); const rel = p => relative(ROOT, p).replaceAll('\\', '/');
 const must = p => { if (!existsSync(p)) errors.push(`Missing file: ${rel(p)}`); };
 
+// 0. Broken merges, BOMs and invalid JSON (these make Vercel/Netlify builds fail)
+for (const f of files.filter(f => /\.(js|mjs|json|html|css|md|toml|rules|yml|yaml)$/.test(f))) {
+  const src = readFileSync(f, 'utf8');
+  if (/^(<{7} |>{7} )/m.test(src)) errors.push(`Unresolved git conflict markers in ${rel(f)}. Open it, keep the right side, delete the <<<<<<< ======= >>>>>>> lines.`);
+  if (src.charCodeAt(0) === 0xFEFF) errors.push(`UTF-8 BOM at the start of ${rel(f)} (save as UTF-8 without BOM).`);
+  if (f.endsWith('.json')) { try { JSON.parse(src); } catch (e) { errors.push(`Invalid JSON in ${rel(f)}: ${e.message}`); } }
+}
+
 // 1. Required project files
 for (const f of ['index.html', 'README.md', 'package.json', '.gitignore', 'firestore.rules', 'storage.rules', 'firestore.indexes.json', 'firebase.json', 'netlify.toml', 'config/firebase-config.js', 'config/firebase-config.example.js', 'assets/vendor/jsQR.js', 'assets/vendor/jspdf.umd.min.js', 'assets/vendor/qrcode-generator.js', 'assets/img/logo.svg', 'css/tokens.css', 'css/base.css', 'css/layout.css', 'js/app.js']) must(join(ROOT, f));
 

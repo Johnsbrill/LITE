@@ -5,9 +5,10 @@
   "rewrites": [
     { "source": "/i/:id/:gid", "destination": "/api/og?kind=i&id=:id&gid=:gid" },
     { "source": "/i/:id", "destination": "/api/og?kind=i&id=:id" },
-    { "source": "/c/:id/:mid", "destination": "/api/og?kind=c&id=:id" },
+    { "source": "/c/:id/:mid", "destination": "/api/og?kind=c&id=:id&gid=:mid" },
     { "source": "/c/:id", "destination": "/api/og?kind=c&id=:id" },
-    { "source": "/e/:slug", "destination": "/api/og?kind=e&id=:slug" }
+    { "source": "/e/:slug", "destination": "/api/og?kind=e&id=:slug" },
+    { "source": "/vendors/:id", "destination": "/api/og?kind=v&id=:id" }
   ],
   "headers": [
     {

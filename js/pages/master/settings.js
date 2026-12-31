@@ -13,11 +13,12 @@ export async function render({ outlet, props }) {
     <div class="field"><label>${t('pay.method')}</label><input name="paymentMethod" value="${s.paymentMethod || ''}"></div><div class="field"><label>${t('pay.number')}</label><input name="paymentNumber" value="${s.paymentNumber || ''}"></div>
     <div class="field"><label>${t('pay.holder')}</label><input name="accountHolder" value="${s.accountHolder || ''}"></div><div class="field"><label>${t('pay.instructions')}</label><textarea name="paymentInstructions">${s.paymentInstructions || ''}</textarea></div>`
     : html`<div class="field"><label>${t('ma.whatsapp')}</label><input name="whatsappNumber" placeholder="2557XXXXXXXX" value="${s.whatsappNumber || ''}"><span class="hint">${t('ma.whatsappHint')}</span></div>
-    <div class="field"><label>${t('ma.hold')}</label><input name="bookingHoldMinutes" type="number" min="5" max="240" value="${s.bookingHoldMinutes || 30}"><span class="hint">${t('ma.holdHint')}</span></div>`}
+    <div class="field"><label>${t('ma.hold')}</label><input name="bookingHoldMinutes" type="number" min="5" max="240" value="${s.bookingHoldMinutes || 30}"><span class="hint">${t('ma.holdHint')}</span></div>
+    <div class="field"><label>${t('vc.commission')}</label><input name="vendorCommissionPct" type="number" min="0" max="50" step="0.5" value="${s.vendorCommissionPct ?? 0}"><span class="hint">${t('vc.commissionHint')}</span></div>`}
   <button class="btn" type="submit">${t('common.save')}</button></form>`);
   const f = outlet.querySelector('#f');
   f.addEventListener('submit', async e => {
-    e.preventDefault(); const d = formData(f); const body = pay ? { activationFee: Number(d.activationFee), paymentMethod: d.paymentMethod, paymentNumber: d.paymentNumber, accountHolder: d.accountHolder, paymentInstructions: d.paymentInstructions } : { whatsappNumber: d.whatsappNumber, bookingHoldMinutes: Number(d.bookingHoldMinutes) };
+    e.preventDefault(); const d = formData(f); const body = pay ? { activationFee: Number(d.activationFee), paymentMethod: d.paymentMethod, paymentNumber: d.paymentNumber, accountHolder: d.accountHolder, paymentInstructions: d.paymentInstructions } : { whatsappNumber: d.whatsappNumber, bookingHoldMinutes: Number(d.bookingHoldMinutes), vendorCommissionPct: Number(d.vendorCommissionPct || 0) };
     try { await busy(f.querySelector('button'), () => call('updatePlatformSettings', body)); ok(t('common.saved')); } catch (x) { fail(x.message); }
   });
 }

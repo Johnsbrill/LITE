@@ -6,8 +6,8 @@ import { t } from '../i18n/i18n.js';
 
 // [key, path, icon]; labels come from i18n key nav.<layout>.<key>
 const NAV = {
-  organizer: [['dashboard', '/organizer', 'dashboard'], ['create', '/organizer/create', 'plus'], ['invitations', '/organizer/invitations', 'mailopen'], ['contributions', '/organizer/contributions', 'handshake'], ['payments', '/organizer/activations', 'receipt'], ['account', '/organizer/account', 'user']],
-  master: [['overview', '/master', 'dashboard'], ['organizers', '/master/organizers', 'users'], ['events', '/master/websites', 'calendar'], ['payments', '/master/activations', 'receipt'], ['invitations', '/master/invitations', 'mailopen'], ['contributions', '/master/contributions', 'handshake'], ['revenue', '/master/revenue', 'money'], ['settings', '/master/settings', 'settings'], ['logs', '/master/logs', 'activity']],
+  organizer: [['dashboard', '/organizer', 'dashboard'], ['create', '/organizer/create', 'plus'], ['invitations', '/organizer/invitations', 'mailopen'], ['contributions', '/organizer/contributions', 'handshake'], ['vendors', '/organizer/vendors', 'search'], ['vendor', '/organizer/vendor', 'sparkle'], ['payments', '/organizer/activations', 'receipt'], ['account', '/organizer/account', 'user']],
+  master: [['overview', '/master', 'dashboard'], ['organizers', '/master/organizers', 'users'], ['events', '/master/websites', 'calendar'], ['payments', '/master/activations', 'receipt'], ['invitations', '/master/invitations', 'mailopen'], ['contributions', '/master/contributions', 'handshake'], ['vendors', '/master/vendors', 'building'], ['revenue', '/master/revenue', 'money'], ['settings', '/master/settings', 'settings'], ['logs', '/master/logs', 'activity']],
   eventAdmin: [['overview', '/event-admin', 'dashboard'], ['bookings', '/event-admin/bookings', 'file'], ['payments', '/event-admin/payments', 'check'], ['tickets', '/event-admin/tickets', 'ticket'], ['scanner', '/event-admin/scanner', 'scan'], ['attendees', '/event-admin/attendees', 'users'], ['reports', '/event-admin/analytics', 'chart'], ['settings', '/event-admin/settings', 'settings']],
 };
 let current = { key: null };
@@ -31,7 +31,7 @@ function authShell() {
 }
 function publicShell() {
   const u = store.user;
-  return html`${banner()}<header class="site-header"><div class="inner">${brandHtml('#/')}<nav class="nav" aria-label="Main">${hasPortal(u) ? html`<a class="link" href="#${homeFor(u)}">${t('nav.dashboard')}</a>` : html`<a class="link" href="#/login">${t('nav.login')}</a>`}${langMenu()}${themeBtn()}</nav></div></header><main class="main" id="outlet"></main>${footer()}`;
+  return html`${banner()}<header class="site-header"><div class="inner">${brandHtml('#/')}<nav class="nav" aria-label="Main"><a class="link" href="#/vendors">${t('vc.navVendors')}</a>${hasPortal(u) ? html`<a class="link" href="#${homeFor(u)}">${t('nav.dashboard')}</a>` : html`<a class="link" href="#/login">${t('nav.login')}</a>`}${langMenu()}${themeBtn()}</nav></div></header><main class="main" id="outlet"></main>${footer()}`;
 }
 function dashShell(layout) {
   const u = store.user, p = u?.profile || {};

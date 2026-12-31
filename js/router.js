@@ -18,6 +18,8 @@ export const routes = [
   R('/e/:slug/account', () => import('./pages/site/account.js'), { layout: 'site' }),
   R('/e/:slug/pay/:reference', () => import('./pages/pay.js'), { layout: 'site' }),
   R('/e/:slug/tickets/:reference', () => import('./pages/tickets.js'), { layout: 'site' }),
+  R('/vendors', () => import('./pages/vendors/directory.js'), { props: { base: '/vendors' } }),
+  R('/vendors/:id', () => import('./pages/vendors/detail.js'), { props: { base: '/vendors' } }),
   R('/i/:id', () => import('./pages/invite.js'), { layout: 'bare' }),
   R('/i/:id/:gid', () => import('./pages/invite.js'), { layout: 'bare' }),
   R('/c/:id', () => import('./pages/contribute.js'), { layout: 'bare' }),
@@ -30,6 +32,11 @@ export const routes = [
     .map(([p, f]) => R('/organizer' + p, () => import(`./pages/organizer/${f}.js`), { layout: 'organizer', auth: 'organizer', nav: 'invitations', title: 'nav.organizer.invitations' })),
   ...[['/contributions', 'contributions'], ['/contribution/new', 'contributionEdit'], ['/contribution/:id', 'contributionManage'], ['/contribution/:id/edit', 'contributionEdit']]
     .map(([p, f]) => R('/organizer' + p, () => import(`./pages/organizer/${f}.js`), { layout: 'organizer', auth: 'organizer', nav: 'contributions', title: 'nav.organizer.contributions' })),
+  R('/organizer/vendors', () => import('./pages/vendors/directory.js'), { layout: 'organizer', auth: 'organizer', nav: 'vendors', title: 'nav.organizer.vendors', props: { base: '/organizer/vendors' } }),
+  R('/organizer/vendors/:id', () => import('./pages/vendors/detail.js'), { layout: 'organizer', auth: 'organizer', nav: 'vendors', title: 'nav.organizer.vendors', props: { base: '/organizer/vendors' } }),
+  R('/organizer/vendor', () => import('./pages/organizer/vendorProfile.js'), { layout: 'organizer', auth: 'organizer', nav: 'vendor', title: 'nav.organizer.vendor' }),
+  R('/organizer/vendor-bookings', () => import('./pages/organizer/vendorBookings.js'), { layout: 'organizer', auth: 'organizer', nav: 'vendors', title: 'nav.organizer.vendors' }),
+  R('/master/vendors', () => import('./pages/master/vendors.js'), { layout: 'master', auth: 'master', nav: 'vendors', title: 'nav.master.vendors' }),
   R('/master/contributions', () => import('./pages/master/contributions.js'), { layout: 'master', auth: 'master', nav: 'contributions', title: 'nav.master.contributions' }),
   // Master Admin workspace
   ...[['', 'overview', 'overview'], ['/organizers', 'organizers', 'organizers', { status: 'ALL' }], ['/approvals', 'organizers', 'organizers', { status: 'PENDING' }], ['/websites', 'websites', 'events', { status: 'ALL' }], ['/active-websites', 'websites', 'events', { status: 'ACTIVE' }], ['/suspended-websites', 'websites', 'events', { status: 'SUSPENDED' }], ['/activations', 'activations', 'payments'], ['/invitations', 'invitations', 'invitations'], ['/revenue', 'revenue', 'revenue'], ['/settings', 'settings', 'settings', { section: 'payment' }], ['/payment-settings', 'settings', 'settings', { section: 'payment' }], ['/system', 'settings', 'settings', { section: 'system' }], ['/logs', 'logs', 'logs']]

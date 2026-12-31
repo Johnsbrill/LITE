@@ -7,11 +7,13 @@
   "scripts": {
     "start": "npx --yes http-server . -p 5500 -c-1",
     "verify": "node scripts/verify-project.mjs",
-    "test": "node scripts/verify-project.mjs && node --test tests/frontend.test.mjs tests/boot.test.mjs tests/registration.test.mjs tests/rules.test.mjs tests/invite.test.mjs tests/contribution.test.mjs tests/og.test.mjs",
-    "build:web": "node scripts/build-web.mjs",
+    "test": "node scripts/verify-project.mjs && node --test tests/frontend.test.mjs tests/boot.test.mjs tests/registration.test.mjs tests/rules.test.mjs tests/invite.test.mjs tests/contribution.test.mjs tests/og.test.mjs tests/vendors.test.mjs",
+    "verify": "node scripts/verify-project.mjs",
+    "check": "node scripts/verify-project.mjs && node --test --test-concurrency=1 tests/*.test.mjs",
+    "build:web": "node scripts/verify-project.mjs && node scripts/build-web.mjs",
     "update": "node scripts/apply-update.mjs",
     "create-master": "node scripts/create-master-admin.mjs",
-    "test:visual": "python3 tests/visual/run_visual.py tests/visual/out && python3 tests/visual/invitation_flow.py && python3 tests/visual/contribution_flow.py && python3 tests/visual/site_flow.py"
+    "test:visual": "python3 tests/visual/run_visual.py tests/visual/out && python3 tests/visual/invitation_flow.py && python3 tests/visual/contribution_flow.py && python3 tests/visual/site_flow.py && python3 tests/visual/vendor_flow.py"
   },
   "devDependencies": {
     "firebase-admin": "^12.7.0",

@@ -188,3 +188,18 @@ This message always comes from `firestore.rules`. Check in this order:
 5. Use **different emails** for organizer, event admin and ticket customers; each account has one role.
 6. The account must have a user document in `users/{uid}` with the right `role` (master, organizer, eventAdmin, customer).
 
+## Vendor Connect (MCs, DJs, photographers, content creators)
+
+- Any approved organizer opens **Become a LITE vendor** in the dashboard, fills the profile (category, city, contacts, GPS location, photo, packages, portfolio) and submits. Status starts `PENDING`.
+- Master Admin → **Vendors** verifies (`VERIFIED`), rejects with a reason, or suspends. Only verified vendors are public.
+- Public directory: `#/vendors` (anyone can browse, filter by category, search, sort by distance with the visitor's GPS). Organizers book from `#/organizer/vendors/<id>`; vendors accept, decline or complete from **Vendor bookings**; both sides get WhatsApp links with the details prefilled.
+- **Commission**: Master Admin → Settings → System → "Vendor commission (%)" (0-50). Each booking stores the percentage and amount at request time (enforced by the rules), and the Master vendors page totals the commission of completed bookings. Collecting the commission from vendors is done outside the app for now (no payout accounting yet).
+- Collections: `vendors/{uid}`, `vendorBookings/{id}`; the rules are in `firestore.rules` (publish them again after updating).
+
+## Git workflow (avoid merge conflicts)
+
+- One place edits the code at a time. Before applying any new zip: `git status` must be clean and `git pull` must say "Already up to date". Then `npm run update`, `npm run check`, commit, push.
+- Never leave a rebase or merge half done (`git status` saying "rebase in progress" or "Unmerged paths"). Finish it (`git rebase --continue`) or cancel it (`git rebase --abort`, `git merge --abort`).
+- `npm run verify` (also run automatically by `npm run build:web` on Vercel/Netlify) fails with a clear message when a file still contains `<<<<<<<` conflict markers, a BOM, or invalid JSON.
+- `.gitattributes` keeps line endings as LF so Windows does not show every file as changed.
+

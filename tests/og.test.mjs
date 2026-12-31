@@ -11,6 +11,8 @@ const docs = {
   'contributions/banned01': { status: S('SUSPENDED'), title: S('Hidden') },
   'eventSlugs/tamasha': { eventId: S('ev1') },
   'events/ev1': { status: S('ACTIVE'), name: S('Tamasha la Muziki'), startAt: S('2027-05-01T16:00:00.000Z'), startTime: S('19:00'), venueName: S('Uwanja'), location: S('Arusha'), posterUrl: S('https://res.cloudinary.com/demo/image/upload/v1/poster.png') },
+  'vendors/KaliUid1234': { status: S('VERIFIED'), name: S('DJ Kali'), category: S('dj'), city: S('Dar es Salaam'), bio: S('Wedding and corporate DJ'), rateFrom: { integerValue: '300000' }, currency: S('TZS'), coverUrl: S('https://res.cloudinary.com/demo/image/upload/v1/kali.jpg') },
+  'vendors/PendingUid99': { status: S('PENDING'), name: S('Hidden vendor'), category: S('mc'), city: S('Mwanza') },
   'eventSlugs/paused': { eventId: S('ev2') },
   'events/ev2': { status: S('SUSPENDED'), name: S('Hidden event') },
 };
@@ -93,8 +95,38 @@ test('Vercel handler returns html with cache headers', async () => {
 
 test('Netlify handler builds a Response for each path kind', async () => {
   const mod = await import('../netlify/functions/invite.mjs');
-  assert.deepEqual(mod.config.path, ['/i/*', '/c/*', '/e/*']);
+  assert.deepEqual(mod.config.path, ['/i/*', '/c/*', '/e/*', '/vendors/*']);
   const r = await mod.default(new Request('https://lightonevents.com/c/mchango1', { headers: { 'accept-language': 'sw' } }));
   assert.equal(r.status, 200);
   assert.match(await r.text(), /Mchango: Ada ya shule/);
+});
+
+test('vendor preview shows name, category, city and price; unverified is hidden', async () => {
+  const r = await buildOg({ ...base, kind: 'v', id: 'KaliUid1234' });
+  assert.match(r.title, /DJ Kali — DJ · Dar es Salaam/);
+  assert.match(r.desc, /From TZS 300,000/);
+  assert.match(r.image, /w_1200,h_630/);
+  assert.match(r.html, /#\/vendors\/KaliUid1234/);
+  const sw = await buildOg({ ...base, kind: 'v', id: 'KaliUid1234', lang: 'sw' });
+  assert.match(sw.desc, /Kuanzia TZS 300,000/);
+  const hidden = await buildOg({ ...base, kind: 'v', id: 'PendingUid99' });
+  assert.doesNotMatch(hidden.html, /Hidden vendor/);
+});
+
+test('contribution member link keeps the member id in the redirect', async () => {
+  const r = await buildOg({ ...base, kind: 'c', id: 'mchango1', gid: 'member123' });
+  assert.match(r.html, /#\/c\/mchango1\/member123/);
+  const bad = await buildOg({ ...base, kind: 'c', id: 'mchango1', gid: '"><script>' });
+  assert.doesNotMatch(bad.html, /<script>alert|"><script>/);
+});
+
+test('vercel and netlify route vendor links to the preview function', async () => {
+  const { readFileSync } = await import('node:fs');
+  const v = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+  assert.ok(v.rewrites.some(r => r.source === '/vendors/:id' && r.destination.includes('kind=v')));
+  assert.ok(v.rewrites.some(r => r.source === '/c/:id/:mid' && r.destination.includes('gid=:mid')));
+  const mod = await import('../netlify/functions/invite.mjs');
+  assert.ok(mod.config.path.includes('/vendors/*'));
+  const r = await mod.default(new Request('https://lightonevents.com/vendors/KaliUid1234'));
+  assert.match(await r.text(), /DJ Kali/);
 });
