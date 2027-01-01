@@ -4,6 +4,7 @@ import {
   doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, collection, query, where, orderBy, limit,
   runTransaction, writeBatch, serverTimestamp,
 } from '../firebase/sdk.js';
+import { readCommission } from './commissions.js';
 import { assertInvitation, newInvitationId, newGuestId, GUEST_MAX_SEATS } from '../utils/invite.js';
 
 const err = msg => Object.assign(new Error(msg), { code: 'app/error' });
@@ -36,8 +37,9 @@ export async function createInvitation(input) {
   need(role() === 'organizer', 'Organizer access required.');
   const clean = assertInvitation(input, { creating: true });
   const id = newInvitationId();
+  const vendorRef = input?.vendorId && input?.vendorBookingId ? { vendorId: String(input.vendorId).slice(0, 40), vendorBookingId: String(input.vendorBookingId).slice(0, 40) } : {};
   await setDoc(d('invitations', id), {
-    ...clean, ownerId: uid(), ownerName: String(store.user?.profile?.fullName || '').slice(0, 80), status: 'DRAFT', createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    ...clean, ...vendorRef, ownerId: uid(), ownerName: String(store.user?.profile?.fullName || '').slice(0, 80), status: 'DRAFT', createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
   });
   return id;
 }
@@ -166,9 +168,12 @@ export async function reviewInvitationPayment({ paymentId, decision, note }) {
     const p = ps.data(); need(p.status === 'PENDING_VERIFICATION', 'This payment is not pending review.');
     const invRef = d('invitations', p.invId); const is = await tx.get(invRef); need(is.exists(), 'Invitation not found.');
     const ok = decision === 'APPROVE', topup = p.purpose === 'topup';
+    const inv = is.data();
+    const comm = ok ? await readCommission(tx, { system: 'invitation', paymentId, vendorId: inv.vendorId, bookingId: inv.vendorBookingId, clientUid: p.ownerId, clientName: p.ownerName, refId: p.invId, refTitle: p.invTitle, baseAmount: p.amount, currency: p.currency }) : null;
     tx.update(payRef, { status: ok ? 'APPROVED' : 'REJECTED', reviewNote: reason, reviewedBy: uid(), reviewedAt: serverTimestamp(), updatedAt: serverTimestamp() });
     if (topup) { if (ok) tx.update(invRef, { cards: (is.data().cards || 0) + p.cards, updatedAt: serverTimestamp() }); }
     else tx.update(invRef, ok ? { status: 'ACTIVE', activatedAt: serverTimestamp(), reviewedBy: uid(), updatedAt: serverTimestamp() } : { status: 'PAYMENT_REJECTED', rejectNote: reason, reviewedBy: uid(), updatedAt: serverTimestamp() });
+    if (comm) tx.set(comm.ref, comm.data);
   });
   await log(decision === 'APPROVE' ? 'INVITATION_APPROVED' : 'INVITATION_REJECTED', `${decision === 'APPROVE' ? 'Approved' : 'Rejected'} invitation payment ${paymentId}`, { paymentId });
 }

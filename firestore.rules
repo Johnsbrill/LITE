@@ -102,19 +102,21 @@ service cloud.firestore {
     match /platformSettings/{id} {
       allow read: if true;
       allow create, update: if isMaster()
-        && request.resource.data.keys().hasOnly(['activationFee','paymentMethod','paymentNumber','accountHolder','paymentInstructions','whatsappNumber','bookingHoldMinutes','invitationUnitPrice','invitationCurrency','invitationMinCards','invitationMaxCards','vendorCommissionPct','updatedAt','updatedBy'])
+        && request.resource.data.keys().hasOnly(['activationFee','paymentMethod','paymentNumber','accountHolder','paymentInstructions','whatsappNumber','bookingHoldMinutes','invitationUnitPrice','invitationCurrency','invitationMinCards','invitationMaxCards','vendorCommissionPct','vendorCommissions','vendorPayoutThreshold','updatedAt','updatedBy'])
         && request.resource.data.activationFee is number && request.resource.data.activationFee >= 0
         && request.resource.data.bookingHoldMinutes is number && request.resource.data.bookingHoldMinutes >= 5 && request.resource.data.bookingHoldMinutes <= 240
         && (!('invitationUnitPrice' in request.resource.data) || (request.resource.data.invitationUnitPrice is number && request.resource.data.invitationUnitPrice >= 0))
         && (!('invitationMinCards' in request.resource.data) || (request.resource.data.invitationMinCards is int && request.resource.data.invitationMinCards >= 1))
         && (!('invitationMaxCards' in request.resource.data) || (request.resource.data.invitationMaxCards is int && request.resource.data.invitationMaxCards >= 1 && request.resource.data.invitationMaxCards <= 20000))
         && (!('vendorCommissionPct' in request.resource.data) || (request.resource.data.vendorCommissionPct is number && request.resource.data.vendorCommissionPct >= 0 && request.resource.data.vendorCommissionPct <= 50))
+        && (!('vendorCommissions' in request.resource.data) || (request.resource.data.vendorCommissions is map && request.resource.data.vendorCommissions.keys().hasOnly(['invitation','ticket']) && request.resource.data.vendorCommissions.get('invitation',0) is number && request.resource.data.vendorCommissions.get('invitation',0) >= 0 && request.resource.data.vendorCommissions.get('invitation',0) <= 50 && request.resource.data.vendorCommissions.get('ticket',0) is number && request.resource.data.vendorCommissions.get('ticket',0) >= 0 && request.resource.data.vendorCommissions.get('ticket',0) <= 50))
+        && (!('vendorPayoutThreshold' in request.resource.data) || (request.resource.data.vendorPayoutThreshold is int && request.resource.data.vendorPayoutThreshold >= 0 && request.resource.data.vendorPayoutThreshold <= 1000))
         && (!('invitationCurrency' in request.resource.data) || (request.resource.data.invitationCurrency is string && request.resource.data.invitationCurrency.size() == 3));
       allow delete: if false;
     }
 
     // ---------------- Vendor Connect ----------------
-    function vendorEditable() { return ['name','category','bio','city','phone','whatsapp','photoUrl','coverUrl','instagram','tiktok','website','rateFrom','currency','lat','lng','packages','portfolio']; }
+    function vendorEditable() { return ['name','category','bio','city','phone','whatsapp','photoUrl','coverUrl','instagram','tiktok','website','rateFrom','currency','lat','lng','packages','portfolio','payMode','payNumber','available']; }
     function httpsOrEmpty(v) { return v is string && v.size() <= 500 && (v == '' || v.matches('https://.*')); }
     function vendorOk(d) {
       return str(d.name, 2, 60) && d.category in ['mc','dj','photographer','videographer','content','decor','makeup','sound','cake','catering']
@@ -124,6 +126,7 @@ service cloud.firestore {
         && d.rateFrom is number && d.rateFrom >= 0 && str(d.currency, 3, 3)
         && (d.lat == null || (d.lat is number && d.lat >= -90 && d.lat <= 90))
         && (d.lng == null || (d.lng is number && d.lng >= -180 && d.lng <= 180))
+        && d.get('payMode','both') in ['cash','mobile','both'] && str(d.get('payNumber',''), 0, 15) && d.get('available', true) is bool
         && d.packages is list && d.packages.size() <= 8 && d.portfolio is list && d.portfolio.size() <= 8;
     }
     match /vendors/{vid} {
@@ -136,6 +139,8 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(vendorEditable().concat(['ownerName','updatedAt'])) && vendorOk(request.resource.data))
         || (isOrganizer() && uid() == vid && resource.data.status == 'REJECTED' && request.resource.data.status == 'PENDING'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(vendorEditable().concat(['ownerName','updatedAt','status'])) && vendorOk(request.resource.data))
+        || (isOrganizer() && uid() == vid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['available','lastSeen'])
+          && request.resource.data.available is bool && request.resource.data.lastSeen == request.time)
         || (isMaster() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewNote','reviewedAt','reviewedBy','updatedAt'])
           && request.resource.data.status in ['PENDING','VERIFIED','REJECTED','SUSPENDED']);
       allow delete: if (signedIn() && uid() == vid) || isMaster();
@@ -146,22 +151,46 @@ service cloud.firestore {
       allow list: if signedIn() && (resource.data.clientUid == uid() || resource.data.vendorId == uid() || isMaster());
       allow create: if isOrganizer() && request.resource.data.clientUid == uid() && request.resource.data.vendorId != uid()
         && request.resource.data.status == 'REQUESTED'
-        && request.resource.data.keys().hasOnly(['vendorId','vendorName','vendorOwnerName','clientUid','clientName','clientPhone','packageName','price','currency','commissionPct','commissionAmount','date','time','location','note','status','createdAt','updatedAt'])
+        && request.resource.data.keys().hasOnly(['vendorId','vendorName','vendorOwnerName','clientUid','clientName','clientPhone','packageName','packageIndex','liteProduct','price','currency','date','time','location','lat','lng','payMode','note','status','createdAt','updatedAt'])
         && str(request.resource.data.vendorName, 2, 60) && str(request.resource.data.vendorOwnerName, 0, 80) && str(request.resource.data.clientName, 2, 80)
         && validPhone(request.resource.data.clientPhone) && str(request.resource.data.packageName, 0, 60)
         && request.resource.data.price is number && request.resource.data.price >= 0 && str(request.resource.data.currency, 3, 3)
-        && request.resource.data.commissionPct == settingsData().get('vendorCommissionPct', 0)
-        && request.resource.data.commissionAmount is number && request.resource.data.commissionAmount >= 0
+        && request.resource.data.packageIndex is int && request.resource.data.liteProduct in ['none','invitation','ticket','contribution','full']
+        && request.resource.data.payMode in ['cash','mobile','both']
+        && (request.resource.data.lat == null || request.resource.data.lat is number) && (request.resource.data.lng == null || request.resource.data.lng is number)
         && str(request.resource.data.date, 10, 10) && str(request.resource.data.time, 0, 5) && str(request.resource.data.location, 2, 160) && str(request.resource.data.note, 0, 500)
         && get(/databases/$(database)/documents/vendors/$(request.resource.data.vendorId)).data.status == 'VERIFIED';
       allow update: if signedIn() && (
         (resource.data.vendorId == uid() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','vendorNote','updatedAt'])
           && ((resource.data.status == 'REQUESTED' && request.resource.data.status in ['CONFIRMED','DECLINED'])
             || (resource.data.status == 'CONFIRMED' && request.resource.data.status in ['COMPLETED','CANCELLED'])))
+        || (resource.data.vendorId == uid() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paidAmount','paymentMethod','paidAt','updatedAt'])
+          && request.resource.data.paidAmount is number && request.resource.data.paidAmount >= 0 && request.resource.data.paymentMethod in ['cash','mobile'])
+        || (resource.data.clientUid == uid() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['liteRefId','updatedAt'])
+          && !('liteRefId' in resource.data) && str(request.resource.data.liteRefId, 5, 40))
         || (resource.data.clientUid == uid() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])
           && resource.data.status in ['REQUESTED','CONFIRMED'] && request.resource.data.status == 'CANCELLED')
         || (isMaster() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])));
       allow delete: if isMaster();
+    }
+
+    match /vendorPayoutInfo/{vid} {
+      allow get: if signedIn() && (uid() == vid || isMaster());
+      allow create, update: if isOrganizer() && uid() == vid
+        && request.resource.data.keys().hasOnly(['payoutNumber','payoutName','payoutNetwork','updatedAt'])
+        && validPhone(request.resource.data.payoutNumber) && str(request.resource.data.payoutName, 2, 80) && str(request.resource.data.payoutNetwork, 2, 30);
+      allow list: if isMaster();
+      allow delete: if isMaster() || uid() == vid;
+    }
+
+    match /vendorCommissions/{cid} {
+      allow get, list: if signedIn() && (resource.data.vendorId == uid() || isMaster());
+      allow create, update, delete: if isMaster();
+    }
+
+    match /vendorPayouts/{pid} {
+      allow get, list: if signedIn() && (resource.data.vendorId == uid() || isMaster());
+      allow create, update, delete: if isMaster();
     }
 
     // ---------------- Event types ----------------
@@ -356,7 +385,7 @@ service cloud.firestore {
       allow get: if resource.data.status == 'ACTIVE' || isMaster() || (isOrganizer() && resource.data.ownerId == uid());
       allow list: if isMaster() || (isOrganizer() && resource.data.ownerId == uid());
       allow create: if isOrganizer()
-        && request.resource.data.keys().hasOnly(invEditable().concat(['ownerId','ownerName','status','createdAt','updatedAt']))
+        && request.resource.data.keys().hasOnly(invEditable().concat(['ownerId','ownerName','status','createdAt','updatedAt','vendorId','vendorBookingId']))
         && request.resource.data.ownerId == uid()
         && request.resource.data.status == 'DRAFT'
         && str(request.resource.data.ownerName, 0, 80)

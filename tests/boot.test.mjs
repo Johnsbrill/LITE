@@ -54,7 +54,7 @@ test('guards: signed-in users skip login/register; legacy organizer URLs redirec
 });
 test('each workspace has only its essential navigation', async () => {
   const nav = () => [...w.document.querySelectorAll('.sidebar a.item')].map(a => a.textContent.trim());
-  as('organizer'); await go('/organizer'); assert.deepEqual(nav(), ['Dashboard', 'Create event', 'Invitations', 'Contributions', 'Vendors', 'Become a LITE vendor', 'Payments', 'Account']);
+  as('organizer'); await go('/organizer'); assert.deepEqual(nav(), ['Dashboard', 'Create event', 'Invitations', 'Contributions', 'Vendors', 'My vendor bookings', 'LITE vendor', 'Payments', 'Account']);
   as('master'); await go('/master'); assert.deepEqual(nav(), ['Overview', 'Organizers', 'Events', 'Activation payments', 'Invitations', 'Contributions', 'Vendors', 'Revenue', 'Settings', 'Activity logs']);
   as('eventAdmin'); await go('/event-admin'); assert.deepEqual(nav(), ['Overview', 'Bookings', 'Payment verification', 'Ticket management', 'QR scanner', 'Attendees', 'Reports', 'Event settings']);
   for (const p of ['/master/approvals', '/master/active-websites', '/master/suspended-websites', '/master/payment-settings', '/master/system']) { as('master'); await go(p); assert.ok(w.document.querySelector('.sidebar a.item.active'), p); }

@@ -22,7 +22,7 @@ const VENDOR_CATS = {
 };
 const ROUTE = { i: 'i', c: 'c', e: 'e', v: 'vendors' };
 
-export async function buildOg({ kind, id, gid, origin, href, lang, projectId }) {
+export async function buildOg({ kind, id, gid, pkg, origin, href, lang, projectId }) {
   const k = ['i', 'c', 'e', 'v'].includes(kind) ? kind : 'i';
   const pid = projectId;
   const okId = k === 'v' ? /^[A-Za-z0-9]{6,40}$/.test(id || '') : /^[a-z0-9-]{3,60}$/.test(id || '');
@@ -43,7 +43,8 @@ export async function buildOg({ kind, id, gid, origin, href, lang, projectId }) 
       }
     } catch { inv = con = ev = ven = null; }
   }
-  const target = `${origin}/#/${ROUTE[k]}/${esc(id || '')}${sub ? '/' + esc(sub) : ''}`;
+  const pkgN = k === 'v' && /^[0-7]$/.test(String(pkg ?? '')) ? Number(pkg) : -1;
+  const target = `${origin}/#/${ROUTE[k]}/${esc(id || '')}${sub ? '/' + esc(sub) : ''}${pkgN >= 0 ? '?pkg=' + pkgN : ''}`;
   let title = 'LITE — Digital invitations', desc = 'Create and share beautiful digital invitations with LITE.', image = '';
   if (k === 'c') {
     title = con ? (lang === 'sw' ? `Mchango: ${con.title}` : `Contribution: ${con.title}`) : 'LITE — Contributions';
@@ -51,7 +52,8 @@ export async function buildOg({ kind, id, gid, origin, href, lang, projectId }) 
     image = con ? ogImage(con.coverUrl) : '';
   } else if (k === 'v') {
     const cat = ven ? (VENDOR_CATS[lang][ven.category] || '') : '';
-    title = ven ? `${ven.name} — ${[cat, ven.city].filter(Boolean).join(' · ')}` : 'LITE — Vendor Connect';
+    const pk = pkgN >= 0 ? (ven?.packages || [])[pkgN] : null;
+    title = ven ? `${ven.name} — ${pk ? pk.name : [cat, ven.city].filter(Boolean).join(' · ')}` : 'LITE — Vendor Connect';
     desc = ven ? [ven.bio ? String(ven.bio).replace(/\s+/g, ' ').slice(0, 140) : '', ven.rateFrom ? (lang === 'sw' ? `Kuanzia ${ven.currency || 'TZS'} ${Number(ven.rateFrom).toLocaleString('en')}` : `From ${ven.currency || 'TZS'} ${Number(ven.rateFrom).toLocaleString('en')}`) : '', lang === 'sw' ? 'Mthibitishwa na LITE. Weka booking mtandaoni.' : 'Verified on LITE. Book online.'].filter(Boolean).join(' — ').slice(0, 220) : 'Find verified MCs, DJs, photographers and content creators on LITE.';
     image = ven ? ogImage(ven.coverUrl || ven.photoUrl) : '';
   } else if (k === 'e') {

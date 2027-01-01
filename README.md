@@ -203,3 +203,12 @@ This message always comes from `firestore.rules`. Check in this order:
 - `npm run verify` (also run automatically by `npm run build:web` on Vercel/Netlify) fails with a clear message when a file still contains `<<<<<<<` conflict markers, a BOM, or invalid JSON.
 - `.gitattributes` keeps line endings as LF so Windows does not show every file as changed.
 
+
+## LITE Vendor dashboard and commission
+
+- **Vendors** (`/vendor`): overview with progress toward the payout target, bookings, earnings per customer, packages with a private link each (`/vendors/<id>?pkg=N`), and settings (profile, location with map pin, how clients pay, commission payout number, online/offline).
+- **Clients** book in three steps. The package price is split clearly: the vendor fee is paid directly to the vendor, the LITE part is paid online in LITE. A request is saved in LITE and opened on the vendor's WhatsApp.
+- **Commission** = LITE price sold x the percentage Master sets per system (Master > System settings). It is created when Master approves an invitation or ticket activation payment that came through a vendor booking (`vendorCommissions/{paymentId}`).
+- **Payout**: a vendor is paid only after `vendorPayoutThreshold` (default 10) distinct real customers. Master marks vendors paid on Master > Vendors (creates `vendorPayouts`, commissions become PAID, the vendor sees it). Money is sent manually to the vendor's payout number; LITE records it.
+- **Master > Revenue**: daily / monthly / yearly records, profit per service, commission earned and paid out, net profit.
+- Publish `firestore.rules` after updating (new collections: `vendorCommissions`, `vendorPayouts`, `vendorPayoutInfo`).

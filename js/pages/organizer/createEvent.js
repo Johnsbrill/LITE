@@ -1,3 +1,5 @@
+import { vendorRef } from '../../utils/vendorRef.js';
+import { linkBookingToLite } from '../../services/vendors.js';
 import { html, mount, ico, busy, alertBox, copyLine, safeUrl, stepper, empty, badge, raw, pwField } from '../../components/ui.js';
 import { confirmDialog } from '../../components/modal.js';
 import { t } from '../../i18n/i18n.js';
@@ -25,7 +27,8 @@ const genPw = () => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxy
 const SUBS = ['details', 'tickets', 'payment', 'admin', 'review'];
 const PHASE_IDX = { type: 0, system: 1, workspace: 2, setup: 3, created: 4 };
 
-export async function render({ outlet, navigate, cleanup }) {
+export async function render({ outlet, navigate, cleanup, query }) {
+  const vref = await vendorRef(query);
   let custom = []; let myEvents = []; let created = null; let otherOpen = false;
   try { custom = await listEventTypes(); } catch { /* defaults only if the list cannot be read */ }
   try { myEvents = await listMyEvents(store.user.uid); } catch { /* workspace list is optional */ }
@@ -181,10 +184,10 @@ export async function render({ outlet, navigate, cleanup }) {
   }
   async function submit(btn) {
     const iso = x => (x ? new Date(x).toISOString() : '');
-    const payload = { event: { name: v('name'), category: S.type.name, currency: v('currency') || 'TZS', description: v('description'), posterUrl: v('posterUrl') || S.poster, gallery: S.gallery, date: v('date'), startTime: v('startTime'), endTime: v('endTime'), venueName: v('venueName'), location: v('location'), mapsUrl: v('mapsUrl'), accentColor: v('accentColor') || '#2563EB' },
+    const payload = { vendorId: vref.vendorId, vendorBookingId: vref.vendorBookingId, event: { name: v('name'), category: S.type.name, currency: v('currency') || 'TZS', description: v('description'), posterUrl: v('posterUrl') || S.poster, gallery: S.gallery, date: v('date'), startTime: v('startTime'), endTime: v('endTime'), venueName: v('venueName'), location: v('location'), mapsUrl: v('mapsUrl'), accentColor: v('accentColor') || '#2563EB' },
       categories: S.cats.map(c => ({ name: c.name.trim(), description: c.description.trim(), price: Number(c.price), quantity: Number(c.quantity), maxPerCustomer: Number(c.maxPerCustomer), salesStart: iso(c.salesStart) })),
       payment: { method: v('payMethod'), number: v('payNumber'), holderName: v('payHolder'), instructions: v('payInstructions'), whatsapp: v('payWhatsapp') }, eventAdmin: { fullName: v('adminName'), email: v('adminEmail'), password: ADMIN_PW } };
-    try { const r = await busy(btn, () => call('createTicketEvent', payload)); created = { ...r, name: v('name'), adminName: v('adminName'), adminEmail: v('adminEmail'), adminPassword: ADMIN_PW }; ADMIN_PW = ''; reset(); draw(); window.scrollTo(0, 0); }
+    try { const r = await busy(btn, () => call('createTicketEvent', payload)); if (vref.vendorBookingId) { try { await linkBookingToLite(vref.vendorBookingId, r.eventId); } catch { /* optional link */ } } created = { ...r, name: v('name'), adminName: v('adminName'), adminEmail: v('adminEmail'), adminPassword: ADMIN_PW }; ADMIN_PW = ''; reset(); draw(); window.scrollTo(0, 0); }
     catch (x) { fail(x.message); }
   }
   function createdStep() {

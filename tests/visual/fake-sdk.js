@@ -24,7 +24,7 @@ export const doc = (db, ...p) => (db && db.__col ? { __doc: db.__col + '/' + aut
 export const collection = (db, ...p) => ({ __col: segs(p).join('/') });
 export const where = (f, op, v) => ({ k: 'where', f, op, v }), orderBy = (f, d) => ({ k: 'order', f, d }), limit = n => ({ k: 'limit', n });
 export const query = (c, ...cs) => ({ ...c, cs });
-const snap = (path, data) => ({ id: path.split('/').pop(), exists: () => !!data, data: () => data, ref: { path } });
+const snap = (path, data) => ({ id: path.split('/').pop(), exists: () => !!data, data: () => data, ref: { __doc: path, path } });
 export const getDoc = async d => snap(d.__doc, F().docs[d.__doc]);
 function run(q) {
   const base = q.__col; const depth = base.split('/').length + 1;

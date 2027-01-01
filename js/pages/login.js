@@ -5,7 +5,8 @@ import { login, homeFor, sendReset } from '../services/auth.js';
 import { formData, showErrors, isEmail } from '../utils/validate.js';
 import { fail, ok } from '../components/toast.js';
 
-export function render({ outlet, navigate }) {
+export function render({ outlet, navigate, query }) {
+  const next = /^\/(?!\/)[\w\-/.?=&%]*$/.test(query?.next || '') ? query.next : '';
   mount(outlet, html`<h1>${t('login.title')}</h1><p class="muted" style="margin-bottom:1.5rem">${t('login.sub')}</p>
   <form id="f" novalidate>
     <div class="field"><label for="email">${t('f.email')}</label><div class="input-wrap has-lead"><span class="lead">${ico('mail')}</span><input id="email" name="email" type="email" autocomplete="email" inputmode="email"></div></div>
@@ -19,7 +20,7 @@ export function render({ outlet, navigate }) {
     e.preventDefault(); const d = formData(f); const err = {};
     if (!isEmail(d.email)) err.email = t('err.email'); if (!d.password) err.password = t('err.required');
     if (!showErrors(f, err)) return;
-    try { const u = await busy(f.querySelector('button[type=submit]'), () => login(d.email, d.password, { roles: ['organizer', 'master'] })); navigate(homeFor(u)); } catch (x) { fail(x.message); }
+    try { const u = await busy(f.querySelector('button[type=submit]'), () => login(d.email, d.password, { roles: ['organizer', 'master'] })); navigate(next && u.role === 'organizer' ? next : homeFor(u)); } catch (x) { fail(x.message); }
   });
   outlet.querySelector('#forgot').addEventListener('click', e => { e.preventDefault(); resetDialog(f.elements.email.value.trim()); });
 }

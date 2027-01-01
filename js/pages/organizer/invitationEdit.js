@@ -1,3 +1,5 @@
+import { vendorRef } from '../../utils/vendorRef.js';
+import { linkBookingToLite } from '../../services/vendors.js';
 import { html, mount, busy, ico, empty, raw } from '../../components/ui.js';
 import { t } from '../../i18n/i18n.js';
 import { inviteHeroHtml, DESIGN_NAMES } from '../../components/inviteHero.js';
@@ -20,8 +22,12 @@ export async function render({ outlet, params, query, navigate }) {
     if (!['DRAFT', 'PAYMENT_REJECTED'].includes(inv.status)) return navigate('/organizer/invitation/' + inv.id, { replace: true });
   }
   const cfg = await getInvitationSettings();
+  const vref = editing ? {} : await vendorRef(query);
+  const vb = vref.booking;
+  delete vref.booking;
   const typeNames = DEFAULT_TYPES.map(x => x[1]);
   const S = { eventType: query.type || 'Wedding', title: '', hosts: '', message: '', date: '', time: '', venueName: '', location: '', mapsUrl: '', dressCode: '', contactPhone: store.user.profile?.phone || '', template: 'royal', accent: DESIGN_ACCENT.royal, cards: Math.max(cfg.minCards, Math.min(100, cfg.maxCards)), coverUrl: '', msgTemplateSw: '', msgTemplateEn: '', ...(inv || {}), mapsUrl: '' };
+  if (vb) { S.date = S.date || vb.date || ''; S.time = S.time || vb.time || ''; S.location = S.location || vb.location || ''; }
   const dk = 'lite.draft.inv.' + (inv?.id || 'new');
   if (sessionStorage.getItem('lite.keep')) { try { Object.assign(S, JSON.parse(sessionStorage.getItem(dk) || '{}')); } catch { /* ignore */ } }
   const read = f => { const fd = new FormData(f); S.cards = Number(f.querySelector('#f-cards').value) || 0; for (const k of ['eventType', 'title', 'hosts', 'message', 'date', 'time', 'venueName', 'location', 'dressCode', 'contactPhone']) S[k] = String(fd.get(k) ?? '').trim(); };
@@ -88,7 +94,7 @@ export async function render({ outlet, params, query, navigate }) {
     const msgs = Object.fromEntries(Object.entries(errors).map(([k, c]) => [k, t('inv.err.' + c, { min: cfg.minCards, max: cfg.maxCards })]));
     if (!showErrors(f, msgs)) return null;
     const body = { ...S };
-    return busy(btn, async () => { if (editing) { await updateInvitation(inv.id, body); return inv.id; } return createInvitation(body); });
+    return busy(btn, async () => { if (editing) { await updateInvitation(inv.id, body); return inv.id; } const id = await createInvitation({ ...body, ...vref }); if (vref.vendorBookingId) { try { await linkBookingToLite(vref.vendorBookingId, id); } catch { /* optional link */ } } return id; });
   };
   outlet.querySelector('#save').onclick = async e => {
     try { const id = await persist(e.currentTarget); if (id) { sessionStorage.removeItem(dk); ok(t('common.saved')); navigate('/organizer/invitation/' + id); } } catch (x) { fail(x.message); }

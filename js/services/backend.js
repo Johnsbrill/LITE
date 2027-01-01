@@ -4,6 +4,7 @@ import {
   doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, collection, query, where, orderBy, limit,
   runTransaction, writeBatch, serverTimestamp, increment
 } from "../firebase/sdk.js";
+import { readCommission } from "./commissions.js";
 import { siteExpired } from "../utils/site.js";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from "../firebase/sdk.js";
 
@@ -145,6 +146,12 @@ export async function updatePlatformSettings(data) {
   for (const k of ["paymentMethod","paymentNumber","accountHolder","paymentInstructions","whatsappNumber"]) if (k in data) next[k] = str(data[k], 300);
   if (next.whatsappNumber) next.whatsappNumber = digits(next.whatsappNumber);
   if ("bookingHoldMinutes" in data) next.bookingHoldMinutes = intRange(data.bookingHoldMinutes, 5, 240, "Booking hold minutes");
+  if ("vendorCommissions" in data) {
+    const m = data.vendorCommissions || {}, out = {};
+    for (const k of ["invitation", "ticket"]) { const v = Number(m[k] ?? 0); need(Number.isFinite(v) && v >= 0 && v <= 50, "Commission must be between 0 and 50 percent."); out[k] = Math.round(v * 100) / 100; }
+    next.vendorCommissions = out;
+  }
+  if ("vendorPayoutThreshold" in data) { const v = Number(data.vendorPayoutThreshold); need(Number.isInteger(v) && v >= 0 && v <= 1000, "Customer target must be a whole number from 0 to 1000."); next.vendorPayoutThreshold = v; }
   if ("vendorCommissionPct" in data) { const v = Number(data.vendorCommissionPct); need(Number.isFinite(v) && v >= 0 && v <= 50, "Commission must be between 0 and 50 percent."); next.vendorCommissionPct = Math.round(v * 100) / 100; }
   next.updatedAt = serverTimestamp(); next.updatedBy = uid();
   await setDoc(doc(db, "platformSettings", "main"), next, { merge: true });
@@ -288,6 +295,7 @@ export async function createTicketEvent(payload) {
     slug, organizerId: uid(), organizerName: str(store.user?.profile?.fullName || store.user?.email || "Organizer", 80),
     status: activationFee > 0 ? "PENDING_ACTIVATION" : "ACTIVE",
     salesPaused: false, createdAt: nowTs, updatedAt: nowTs,
+    ...(payload?.vendorId && payload?.vendorBookingId ? { vendorId: str(payload.vendorId, 40), vendorBookingId: str(payload.vendorBookingId, 40) } : {}),
     ticketCount: cats.length, adminEmail, accentColor: /^#[0-9A-Fa-f]{6}$/.test(ev.accentColor || '') ? ev.accentColor : '#2563EB',
   };
   const batch = writeBatch(db);
@@ -659,8 +667,11 @@ export async function reviewActivationPayment({ paymentId, decision, note }) {
     const paySnap = await tx.get(payRef); need(paySnap.exists(), "Activation payment not found.");
     const p = paySnap.data(); need(p.status === 'PENDING_VERIFICATION', 'This activation payment is not pending review.');
     const evRef = doc(db, "events", p.eventId); const evSnap = await tx.get(evRef); need(evSnap.exists(), 'Event not found.');
+    const evd = evSnap.data();
+    const comm = decision === 'APPROVE' ? await readCommission(tx, { system: 'ticket', paymentId, vendorId: evd.vendorId, bookingId: evd.vendorBookingId, clientUid: p.organizerId, clientName: p.organizerName, refId: p.eventId, refTitle: p.eventName, baseAmount: p.amount, currency: p.currency }) : null;
     tx.update(payRef, { status: decision === 'APPROVE' ? 'APPROVED' : 'REJECTED', reviewNote: reason || '', reviewedBy: uid(), reviewedAt: serverTimestamp(), updatedAt: serverTimestamp() });
     tx.update(evRef, { status: decision === 'APPROVE' ? 'ACTIVE' : 'ACTIVATION_REJECTED', updatedAt: serverTimestamp(), activatedAt: decision === 'APPROVE' ? serverTimestamp() : null });
+    if (comm) tx.set(comm.ref, comm.data);
   });
   await logActivity(decision==='APPROVE'?'ACTIVATION_APPROVED':'ACTIVATION_REJECTED', `${decision==='APPROVE'?'Approved':'Rejected'} activation payment ${paymentId}`, { paymentId });
   return { ok: true };

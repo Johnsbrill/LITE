@@ -13,3 +13,4 @@ export function cleanUrl(path) {
   return appConfig.cleanShareUrls && !local ? `${origin}${path}` : `${origin}${pathname}#${path}`;
 }
 export const vendorUrl = id => cleanUrl(`/vendors/${id}`);
+export const vendorPackageUrl = (id, i) => `${vendorUrl(id)}?pkg=${i}`;

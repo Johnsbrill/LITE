@@ -6,8 +6,9 @@ import { t } from '../i18n/i18n.js';
 
 // [key, path, icon]; labels come from i18n key nav.<layout>.<key>
 const NAV = {
-  organizer: [['dashboard', '/organizer', 'dashboard'], ['create', '/organizer/create', 'plus'], ['invitations', '/organizer/invitations', 'mailopen'], ['contributions', '/organizer/contributions', 'handshake'], ['vendors', '/organizer/vendors', 'search'], ['vendor', '/organizer/vendor', 'sparkle'], ['payments', '/organizer/activations', 'receipt'], ['account', '/organizer/account', 'user']],
+  organizer: [['dashboard', '/organizer', 'dashboard'], ['create', '/organizer/create', 'plus'], ['invitations', '/organizer/invitations', 'mailopen'], ['contributions', '/organizer/contributions', 'handshake'], ['vendors', '/organizer/vendors', 'search'], ['mybookings', '/organizer/vendor-bookings', 'file'], ['vendor', '/vendor', 'sparkle'], ['payments', '/organizer/activations', 'receipt'], ['account', '/organizer/account', 'user']],
   master: [['overview', '/master', 'dashboard'], ['organizers', '/master/organizers', 'users'], ['events', '/master/websites', 'calendar'], ['payments', '/master/activations', 'receipt'], ['invitations', '/master/invitations', 'mailopen'], ['contributions', '/master/contributions', 'handshake'], ['vendors', '/master/vendors', 'building'], ['revenue', '/master/revenue', 'money'], ['settings', '/master/settings', 'settings'], ['logs', '/master/logs', 'activity']],
+  vendor: [['overview', '/vendor', 'dashboard'], ['bookings', '/vendor/bookings', 'calendar'], ['earnings', '/vendor/earnings', 'money'], ['packages', '/vendor/packages', 'sparkle'], ['settings', '/vendor/settings', 'settings'], ['organizer', '/organizer', 'users']],
   eventAdmin: [['overview', '/event-admin', 'dashboard'], ['bookings', '/event-admin/bookings', 'file'], ['payments', '/event-admin/payments', 'check'], ['tickets', '/event-admin/tickets', 'ticket'], ['scanner', '/event-admin/scanner', 'scan'], ['attendees', '/event-admin/attendees', 'users'], ['reports', '/event-admin/analytics', 'chart'], ['settings', '/event-admin/settings', 'settings']],
 };
 let current = { key: null };
@@ -44,7 +45,7 @@ function dashShell(layout) {
       <div class="row gap-sm">${langMenu()}${themeBtn()}
         <div class="dd"><button class="iconbtn user-btn" data-dd style="padding:.2rem .5rem .2rem .25rem" aria-label="${t('common.account')}">${avatarHtml(name, p.photoUrl)}<span class="who small">${name}</span>${ico('chevronD')}</button>
           <div class="dd-menu" role="menu"><div class="small muted" style="padding:.5rem .75rem"><b style="color:var(--text)">${name}</b><br>${u?.email || ''}</div><hr>
-            ${layout === 'organizer' ? html`<a role="menuitem" href="#/organizer/account">${ico('user')} ${t('nav.organizer.account')}</a>` : ''}<button role="menuitem" data-act="logout">${ico('logout')} ${t('nav.logout')}</button></div></div></div></div>
+            ${layout === 'organizer' || layout === 'vendor' ? html`<a role="menuitem" href="#/organizer/account">${ico('user')} ${t('nav.organizer.account')}</a>` : ''}<button role="menuitem" data-act="logout">${ico('logout')} ${t('nav.logout')}</button></div></div></div></div>
       <main class="dash-content" id="outlet"></main></div></div>`;
 }
 function siteShell() {
